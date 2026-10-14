@@ -20,6 +20,7 @@ interface BudgetFormProps {
 
 const CATEGORIES = [
   "New build",
+  "Permit fees",
   "Change order",
   "Repair",
   "Utilities",
