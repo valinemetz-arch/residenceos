@@ -9,6 +9,8 @@
 // Idempotent: safe to re-run. Dedupes by exact description match against
 // existing budget items, so re-running won't create duplicates.
 //
+// Requires AGENT_API_KEY in the environment (writes are now protected).
+//
 // Usage:
 //   node scripts/import-budget-items.mjs
 //   node scripts/import-budget-items.mjs --local   (targets localhost:3000)
@@ -81,7 +83,10 @@ async function main() {
 
     const res = await fetch(`${BASE_URL}/api/budget-items`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": process.env.AGENT_API_KEY || "",
+      },
       body: JSON.stringify({
         category: "allowance",
         description: item.description,

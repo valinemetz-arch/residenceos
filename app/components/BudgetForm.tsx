@@ -4,6 +4,7 @@ import { useState } from "react";
 import { X, Loader2 } from "lucide-react";
 import { validationSchemas } from "@/lib/validation";
 import { toast } from "@/lib/toast";
+import { authFetch } from "@/lib/authFetch";
 import type { BudgetItemBase } from "@/lib/types";
 
 interface Space {
@@ -110,7 +111,7 @@ export function BudgetForm({
         : "/api/budget-items";
       const method = isEditing ? "PUT" : "POST";
 
-      const response = await fetch(url, {
+      const response = await authFetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),

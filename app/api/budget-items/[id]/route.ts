@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { successResponse, errorResponse } from "@/lib/api";
+import { hasWriteAccess } from "@/lib/apiAuth";
 
 // GET /api/budget-items/[id] - Get a single budget item
 export async function GET(
@@ -42,6 +43,9 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    if (!(await hasWriteAccess(req))) {
+      return NextResponse.json(errorResponse("Unauthorized"), { status: 401 });
+    }
     const { id } = await params;
     const body = await req.json();
 
@@ -86,6 +90,9 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    if (!(await hasWriteAccess(req))) {
+      return NextResponse.json(errorResponse("Unauthorized"), { status: 401 });
+    }
     const { id } = await params;
     // Delete related photos and documents
     await prisma.photo.deleteMany({ where: { budgetItemId: id } });

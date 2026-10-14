@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { successResponse, errorResponse } from "@/lib/api";
+import { hasWriteAccess } from "@/lib/apiAuth";
 
 // GET /api/budget-items - List all budget items
 export async function GET(req: NextRequest) {
@@ -29,6 +30,9 @@ export async function GET(req: NextRequest) {
 // POST /api/budget-items - Create new budget item
 export async function POST(req: NextRequest) {
   try {
+    if (!(await hasWriteAccess(req))) {
+      return NextResponse.json(errorResponse("Unauthorized"), { status: 401 });
+    }
     const body = await req.json();
 
     const budgetItem = await prisma.budgetItem.create({

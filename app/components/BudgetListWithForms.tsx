@@ -5,6 +5,7 @@ import { Plus, Edit2, Trash2, Loader2, FileText } from "lucide-react";
 import { BudgetForm } from "./BudgetForm";
 import { BudgetDetail } from "./BudgetDetail";
 import { toast } from "@/lib/toast";
+import { authFetch } from "@/lib/authFetch";
 import { formatCurrency } from "@/lib/utils";
 
 interface Space {
@@ -81,7 +82,7 @@ export function BudgetListWithForms() {
 
     setDeletingId(itemId);
     try {
-      const response = await fetch(`/api/budget-items/${itemId}`, {
+      const response = await authFetch(`/api/budget-items/${itemId}`, {
         method: "DELETE",
       });
 
