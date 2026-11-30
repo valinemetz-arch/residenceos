@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { successResponse, errorResponse } from "@/lib/api";
+import { hasWriteAccess } from "@/lib/apiAuth";
+
+// Files uploaded under this Blob prefix are owner-only (bids, contracts,
+// permits, due diligence). Only owner/admin logins or the agent API key see
+// them; contractors and anonymous callers never get them in a listing.
+const OWNER_ONLY_PREFIX = "/uploads/document/owner/";
 
 export async function GET(req: NextRequest) {
   try {
@@ -11,8 +17,11 @@ export async function GET(req: NextRequest) {
     // documents. Omitting it (the Owner Dashboard / Contractor Portal
     // "Project" tab) returns every house document, with the relations
     // needed to group by room and trade-scope by specification.
+    const canSeeOwnerOnly = await hasWriteAccess(req);
+    const ownerFilter = canSeeOwnerOnly ? {} : { NOT: { fileUrl: { contains: OWNER_ONLY_PREFIX } } };
+
     const documents = await prisma.document.findMany({
-      where: projectId ? { projectId } : {},
+      where: { ...(projectId ? { projectId } : {}), ...ownerFilter },
       include: {
         space: { select: { id: true, name: true } },
         specification: { select: { id: true, trade: true } },

@@ -6,6 +6,7 @@ import { PortalHeader } from "@/app/components/portal/PortalHeader";
 import { DocCategoryList } from "@/app/components/portal/DocCategoryList";
 import { DocumentUploadButton } from "@/app/components/portal/DocumentUploadButton";
 import { getAccessibleBlobUrl } from "@/lib/blob-url";
+import { authFetch } from "@/lib/authFetch";
 
 interface Doc {
   id: string;
@@ -37,7 +38,7 @@ export default function ProjectPage() {
 
   const load = async () => {
     const [docsRes, spacesRes, houseRes] = await Promise.all([
-      fetch("/api/documents"),
+      authFetch("/api/documents"),
       fetch("/api/spaces"),
       fetch("/api/projects/house"),
     ]);
