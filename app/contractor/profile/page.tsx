@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2, Wand2 } from "lucide-react";
+import { Loader2, Wand2, ShieldCheck, ShieldAlert, Globe, Phone, MapPin } from "lucide-react";
 import { toast } from "@/lib/toast";
+import { getAccessibleBlobUrl } from "@/lib/blob-url";
 import TradeSelector from "@/app/components/admin/TradeSelector";
 import { PortalShell } from "@/app/components/portal/PortalShell";
 import { PortalHeader } from "@/app/components/portal/PortalHeader";
@@ -22,6 +23,15 @@ interface ContractorProfile {
   licenseDocument?: string;
   insuranceExpiry?: string;
   insuranceDocument?: string;
+  description?: string;
+  licenseStatus?: string;
+  licenseClassifications?: string;
+  licenseVerifiedAt?: string;
+  enrichedAt?: string;
+  profileData?: {
+    website?: { services?: string[]; serviceArea?: string; yearsInBusiness?: string; social?: Record<string, string>; email?: string } | null;
+    license?: { businessName?: string; status?: string; expirationDate?: string; workersComp?: string; bond?: string; entityType?: string; source?: string } | null;
+  } | null;
 }
 
 interface ExtractedInfo {
@@ -131,28 +141,23 @@ export default function ContractorProfile() {
   };
 
   const extractFromWebsite = async () => {
-    if (!websiteUrl) {
-      toast.error("Error", "Please enter a website URL");
-      return;
-    }
-
     try {
       setExtracting(true);
-      const response = await fetch("/api/contractor/extract-info", {
+      const response = await fetch("/api/contractor/enrich", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ websiteUrl }),
+        body: JSON.stringify({ website: websiteUrl || formData.website, licenseNumber: formData.licenseNumber }),
       });
-
-      if (!response.ok) {
-        throw new Error("Failed to extract information");
-      }
-
       const data = await response.json();
-      setExtracted(data.data);
-      toast.success("Success", "Information extracted from website");
+      if (!response.ok) throw new Error(data.message || "Could not build profile");
+      await loadProfile();
+      const d = data.data;
+      toast.success(
+        "Profile updated",
+        [d.foundWebsite ? "website read" : "website not reachable", d.foundLicense ? "license verified" : null, d.logoStored ? "logo added" : null].filter(Boolean).join(", ")
+      );
     } catch (error) {
-      toast.error("Error", error instanceof Error ? error.message : "Failed to extract");
+      toast.error("Error", error instanceof Error ? error.message : "Failed to build profile");
     } finally {
       setExtracting(false);
     }
@@ -246,6 +251,72 @@ export default function ContractorProfile() {
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+          {/* Company Profile - auto-built from website + CSLB */}
+          <div className="card">
+            <div style={{ display: "flex", gap: 16, alignItems: "flex-start", flexWrap: "wrap" }}>
+              {profile?.logo ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={getAccessibleBlobUrl(profile.logo)} alt={`${profile.companyName} logo`} style={{ width: 88, height: 88, objectFit: "contain", borderRadius: 8, background: "#fff", border: "1px solid var(--color-neutral-200)", padding: 6 }} />
+              ) : (
+                <div style={{ width: 88, height: 88, borderRadius: 8, border: "1px dashed var(--color-neutral-300)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 28, fontWeight: 600, color: "var(--color-neutral-500)" }}>
+                  {(profile?.companyName || "?").slice(0, 1)}
+                </div>
+              )}
+              <div style={{ flex: 1, minWidth: 220 }}>
+                <h2 style={{ margin: "0 0 4px" }}>{profile?.companyName}</h2>
+                {profile?.description && <p className="card-meta" style={{ margin: "0 0 8px" }}>{profile.description}</p>}
+                <div style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13 }}>
+                  {profile?.address && <span style={{ display: "flex", gap: 6, alignItems: "center" }}><MapPin size={14} /> {profile.address}</span>}
+                  {profile?.phone && <span style={{ display: "flex", gap: 6, alignItems: "center" }}><Phone size={14} /> {profile.phone}</span>}
+                  {profile?.website && <a href={/^https?:/.test(profile.website) ? profile.website : `https://${profile.website}`} target="_blank" rel="noreferrer" style={{ display: "flex", gap: 6, alignItems: "center" }}><Globe size={14} /> {profile.website}</a>}
+                </div>
+              </div>
+            </div>
+
+            <div style={{ marginTop: 16, padding: 12, borderRadius: 8, background: "var(--color-neutral-50, #f7f7f5)" }}>
+              {profile?.licenseNumber ? (
+                <>
+                  <div style={{ display: "flex", gap: 8, alignItems: "center", fontWeight: 600 }}>
+                    {/active/i.test(profile.licenseStatus || "") ? <ShieldCheck size={18} color="#3a7d44" /> : <ShieldAlert size={18} color="#b8742a" />}
+                    CSLB License #{profile.licenseNumber}{profile.licenseStatus ? ` – ${profile.licenseStatus}` : " – pending verification"}
+                  </div>
+                  <div style={{ fontSize: 13, marginTop: 6, display: "flex", flexDirection: "column", gap: 3 }}>
+                    {profile.licenseClassifications && <span>Classifications: {profile.licenseClassifications}</span>}
+                    {profile.licenseExpiry && <span>Expires: {new Date(profile.licenseExpiry).toLocaleDateString()}</span>}
+                    {profile.profileData?.license?.workersComp && <span>Workers&apos; comp: {profile.profileData.license.workersComp}</span>}
+                    {profile.profileData?.license?.bond && <span>Bond: {profile.profileData.license.bond}</span>}
+                    {profile.profileData?.license?.source && <a href={profile.profileData.license.source} target="_blank" rel="noreferrer">Look up this license on the CSLB site</a>}
+                  </div>
+                </>
+              ) : (
+                <span style={{ fontSize: 13 }}>No license number yet. Add it below so the owner can verify it with the CSLB.</span>
+              )}
+            </div>
+
+            {(profile?.profileData?.website?.services?.length || profile?.profileData?.website?.serviceArea || profile?.profileData?.website?.yearsInBusiness) && (
+              <div style={{ marginTop: 12, fontSize: 13, display: "flex", flexDirection: "column", gap: 3 }}>
+                {!!profile?.profileData?.website?.services?.length && <span>Services: {profile.profileData.website.services.join(", ")}</span>}
+                {profile?.profileData?.website?.serviceArea && <span>Service area: {profile.profileData.website.serviceArea}</span>}
+                {profile?.profileData?.website?.yearsInBusiness && <span>In business: {profile.profileData.website.yearsInBusiness}</span>}
+              </div>
+            )}
+
+            <div style={{ display: "flex", gap: 8, marginTop: 16, flexWrap: "wrap" }}>
+              <input
+                type="text"
+                value={websiteUrl}
+                onChange={(e) => setWebsiteUrl(e.target.value)}
+                placeholder={profile?.website || "yourcompany.com"}
+                style={{ flex: 1, minWidth: 200 }}
+              />
+              <button onClick={extractFromWebsite} disabled={extracting} className="btn btn-primary">
+                {extracting ? <Loader2 size={16} className="animate-spin" /> : <Wand2 size={16} />}
+                {extracting ? "Building profile..." : "Refresh from website"}
+              </button>
+            </div>
+            {profile?.enrichedAt && <p className="card-meta" style={{ marginTop: 8 }}>Last updated {new Date(profile.enrichedAt).toLocaleString()}</p>}
+          </div>
+
           {/* My Trades Section */}
           <div className="card">
             <h2 style={{ marginBottom: 8 }}>My Trades</h2>
@@ -262,57 +333,6 @@ export default function ContractorProfile() {
               {savingTrades && <Loader2 size={16} className="animate-spin" />}
               {savingTrades ? "Saving..." : "Save Trades"}
             </button>
-          </div>
-
-          {/* Website Auto-Extract Section */}
-          <div className="card">
-            <h2 style={{ marginBottom: 14, display: "flex", alignItems: "center", gap: 8 }}>
-              <Wand2 size={18} strokeWidth={1.8} />
-              Auto-Extract Contact Info
-            </h2>
-            <p className="card-meta" style={{ marginBottom: 14 }}>
-              Enter your website URL and we&apos;ll automatically extract your contact information using AI.
-            </p>
-            <div style={{ display: "flex", gap: 8 }}>
-              <input
-                type="url"
-                value={websiteUrl}
-                onChange={(e) => setWebsiteUrl(e.target.value)}
-                placeholder="https://yourcompany.com"
-                style={{ flex: 1 }}
-              />
-              <button
-                onClick={extractFromWebsite}
-                disabled={extracting}
-                className="btn btn-primary"
-              >
-                {extracting && <Loader2 size={16} className="animate-spin" />}
-                Extract
-              </button>
-            </div>
-
-            {extracted && (
-              <div
-                className="card"
-                style={{ marginTop: 16, background: "var(--color-accent-100)", borderColor: "var(--color-accent-300)" }}
-              >
-                <p style={{ fontSize: 13, margin: "0 0 8px" }}>
-                  <strong>Found:</strong> {extracted.details}
-                </p>
-                {extracted.email && (
-                  <p style={{ fontSize: 13, margin: "4px 0" }}>Email: {extracted.email}</p>
-                )}
-                {extracted.phone && (
-                  <p style={{ fontSize: 13, margin: "4px 0" }}>Phone: {extracted.phone}</p>
-                )}
-                {extracted.address && (
-                  <p style={{ fontSize: 13, margin: "4px 0" }}>Address: {extracted.address}</p>
-                )}
-                <button onClick={applyExtracted} className="btn btn-secondary" style={{ marginTop: 8 }}>
-                  Apply to Form
-                </button>
-              </div>
-            )}
           </div>
 
           {/* Contact Information Form */}

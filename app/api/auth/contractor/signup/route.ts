@@ -1,11 +1,15 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { hashPassword } from "@/lib/auth";
+import { enrichContractor } from "@/lib/contractorEnrich";
+
+// Leaves room for the background website + CSLB profile build after signup.
+export const maxDuration = 60;
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { email, password, companyName, contactName, phone, trades = [] } = body;
+    const { email, password, companyName, contactName, phone, website, licenseNumber, trades = [] } = body;
 
     console.log("Signup request:", { email, companyName });
 
@@ -45,6 +49,8 @@ export async function POST(req: NextRequest) {
         companyName,
         contactName: contactName || null,
         phone: phone || null,
+        website: website ? String(website).trim() : null,
+        licenseNumber: licenseNumber ? String(licenseNumber).replace(/\D/g, "") || null : null,
         role: "contractor"
       },
     });
@@ -65,6 +71,18 @@ export async function POST(req: NextRequest) {
           }))
         });
       }
+    }
+
+    // Build the company profile (logo, address, CSLB license status, etc.)
+    // after the response is sent, so signup stays fast.
+    if (website || licenseNumber) {
+      after(async () => {
+        try {
+          await enrichContractor(contractor.id);
+        } catch (e) {
+          console.error("Contractor profile enrichment failed:", e);
+        }
+      });
     }
 
     // Get contractor with trades

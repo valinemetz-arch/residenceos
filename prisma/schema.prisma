@@ -749,6 +749,14 @@ model Contractor {
   insuranceExpiry DateTime?
   insuranceDocument String? // URL to uploaded insurance certificate
 
+  // Auto-built company profile (website + CSLB lookup) - see lib/contractorEnrich.ts
+  description            String?
+  licenseStatus          String?   // CSLB status text, e.g. "Active"
+  licenseClassifications String?   // "B - General Building; C-36 - Plumbing"
+  licenseVerifiedAt      DateTime?
+  enrichedAt             DateTime?
+  profileData            Json?     // raw website + CSLB extraction
+
   // Bids & Contracts
   bids            Bid[]
   contracts       Contract[]

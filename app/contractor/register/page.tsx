@@ -16,6 +16,8 @@ export default function ContractorRegisterPage() {
     companyName: "",
     contactName: "",
     phone: "",
+    website: "",
+    licenseNumber: "",
   });
 
   const [selectedTrades, setSelectedTrades] = useState<string[]>([]);
@@ -65,6 +67,8 @@ export default function ContractorRegisterPage() {
           companyName: formData.companyName,
           contactName: formData.contactName || undefined,
           phone: formData.phone || undefined,
+          website: formData.website || undefined,
+          licenseNumber: formData.licenseNumber || undefined,
           trades: selectedTrades,
         }),
       });
@@ -183,6 +187,42 @@ export default function ContractorRegisterPage() {
                 disabled={loading}
                 className="w-full px-4 py-2 border border-[#D4D9CE] dark:border-[#1F1F1F] rounded-lg bg-white dark:bg-brand-charcoal text-brand-charcoal dark:text-white placeholder-[#8A8A8A] dark:placeholder-[#5A5A5A] disabled:opacity-50"
               />
+            </div>
+
+            {/* Website + license: used to auto-build the company profile */}
+            <div>
+              <label className="block text-sm font-medium text-[#5A5A5A] dark:text-[#A8A8A8] mb-1">
+                Company Website
+              </label>
+              <input
+                type="text"
+                value={formData.website}
+                onChange={(e) => setFormData({ ...formData, website: e.target.value })}
+                placeholder="yourcompany.com"
+                disabled={loading}
+                className="w-full px-4 py-2 border border-[#D4D9CE] dark:border-[#1F1F1F] rounded-lg bg-white dark:bg-brand-charcoal text-brand-charcoal dark:text-white placeholder-[#8A8A8A] dark:placeholder-[#5A5A5A] disabled:opacity-50"
+              />
+              <p className="text-xs text-[#8A8A8A] mt-1">
+                We&apos;ll pull your logo, address, and company details from your website automatically.
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-[#5A5A5A] dark:text-[#A8A8A8] mb-1">
+                CA Contractor License # (CSLB)
+              </label>
+              <input
+                type="text"
+                inputMode="numeric"
+                value={formData.licenseNumber}
+                onChange={(e) => setFormData({ ...formData, licenseNumber: e.target.value })}
+                placeholder="e.g. 1012345"
+                disabled={loading}
+                className="w-full px-4 py-2 border border-[#D4D9CE] dark:border-[#1F1F1F] rounded-lg bg-white dark:bg-brand-charcoal text-brand-charcoal dark:text-white placeholder-[#8A8A8A] dark:placeholder-[#5A5A5A] disabled:opacity-50"
+              />
+              <p className="text-xs text-[#8A8A8A] mt-1">
+                Shown on your profile so the owner can verify it with the CSLB.
+              </p>
             </div>
 
             {/* Trades */}
