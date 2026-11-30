@@ -87,8 +87,73 @@ for i in (360, 361, 362, 363):
 assert txt(paras[27]).strip() == "Architect:"
 append(27, " Jennifer Martin Architecture + Design")
 
+# --- Rebuilt signature block (the converted original split across pages and
+# put the subcontractor's address under the owner). Clean two-column table. ---
+def cell(paras_xml, w=4500):
+    return f'<w:tc><w:tcPr><w:tcW w:w="{w}" w:type="dxa"/></w:tcPr>{paras_xml}</w:tc>'
+def P(text, bold=False, line=False, keep=True, anchor=None):
+    ppr = '<w:pPr>' + ('<w:keepNext/>' if keep else '') + '<w:spacing w:before="120" w:after="0"/>' + ('<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="000000"/></w:pBdr>' if line else '') + '</w:pPr>'
+    runs = (ANCHOR.format(anchor) if anchor else '') + (f'<w:r><w:rPr>{"<w:b/>" if bold else ""}<w:sz w:val="22"/></w:rPr><w:t xml:space="preserve">{text}</w:t></w:r>' if text else '')
+    return f'<w:p>{ppr}{runs}</w:p>'
+def row(a, b):
+    return f'<w:tr><w:trPr><w:cantSplit/></w:trPr>{cell(a)}{cell(b)}</w:tr>'
+witness = ('<w:p><w:pPr><w:keepNext/><w:spacing w:before="240" w:after="120"/><w:ind w:left="576" w:right="576"/></w:pPr>'
+           '<w:r><w:rPr><w:sz w:val="24"/></w:rPr><w:t xml:space="preserve">IN WITNESS THEREOF the parties have accepted this Subcontract the day and year first above written.</w:t></w:r></w:p>')
+table = ('<w:tbl><w:tblPr><w:tblW w:w="9000" w:type="dxa"/><w:tblInd w:w="576" w:type="dxa"/><w:tblLayout w:type="fixed"/>'
+         '<w:tblCellMar><w:left w:w="0" w:type="dxa"/><w:right w:w="360" w:type="dxa"/></w:tblCellMar></w:tblPr>'
+         '<w:tblGrid><w:gridCol w:w="4500"/><w:gridCol w:w="4500"/></w:tblGrid>'
+         + row(P("OWNER:", bold=True), P("SUBCONTRACTOR:", bold=True))
+         + row(P("", line=True, anchor="/on1/") , P("", line=True, anchor="/sn1/"))
+         + row(P("Signature &amp; Date"), P("Signature &amp; Date"))
+         + row(P("By: Valeska Nemetz"), P("By: {{SUB_SIGNER}}"))
+         + row(P("Curtis &amp; Valeska Nemetz"), P("{{SUB_NAME}}"))
+         + row(P("1348 Cecelia Ct."), P("{{SUB_ADDRESS}}"))
+         + row(P("San Luis Obispo, CA 93401", keep=False), P("CSLB License #{{SUB_LICENSE}}", keep=False))
+         + '</w:tbl><w:p/>')
+assert txt(paras[334]).startswith("IN WITNESS") and txt(paras[344]).startswith("San Luis Obispo")
+new[334] = witness + table
+for i in range(335, 345):
+    new[i] = ""
+
 for i, p in new.items():
     x = x.replace(paras[i], p, 1)
+
+# --- Layout: the master was converted from a PDF, so every original page is a
+# hard section break, leaving near-empty pages. Make breaks continuous except
+# before each exhibit / form, and drop the empty bordered section at the end. ---
+def plain(s_): return "".join(re.findall(r"<w:t[^>]*>([^<]*)</w:t>", s_)).strip()
+NEWPAGE = re.compile(r"^(EXHIBIT “|CONDITIONAL WAIVER|UNCONDITIONAL WAIVER|EMPLOYEE ACKNOWLEDGEMENT|AFFIDAVIT OF SUBCONTRACTOR)")
+ps = list(re.finditer(r"<w:p[ >].*?</w:p>", x, flags=re.S))
+# A sectPr's <w:type> controls how ITS section starts, and its section begins
+# right after the previous sectPr - so look at the first text after the previous break.
+reps, since, start_text, prev_k = [], 0, None, -1
+for k, m in enumerate(ps):
+    pp = m.group()
+    since += len(plain(pp))
+    if "<w:sectPr" not in pp:
+        continue
+    first = next((plain(m2.group()) for m2 in ps[prev_k + 1:k + 1] if plain(m2.group())), "")
+    seg_len = sum(len(plain(m2.group())) for m2 in ps[prev_k + 1:k + 1])
+    keep_new = bool(NEWPAGE.match(first)) and (since - seg_len) > 400
+    if keep_new:
+        since = seg_len
+    prev_k = k
+    sp = re.search(r"<w:sectPr.*?</w:sectPr>", pp, re.S).group()
+    sp2 = re.sub(r'<w:type w:val="[^"]+"/>', "", sp)
+    if not keep_new:
+        sp2 = sp2.replace("<w:pgSz", '<w:type w:val="continuous"/><w:pgSz', 1)
+    reps.append((m.start(), m.end(), pp.replace(sp, sp2)))
+for a, b, r in reversed(reps):
+    x = x[:a] + r + x[b:]
+body_end = x.rfind("<w:sectPr")
+final_sp = re.search(r"<w:sectPr.*?</w:sectPr>", x[body_end:], re.S).group()
+psps = list(re.finditer(r"<w:p[ >](?:(?!<w:p[ >]).)*?<w:sectPr.*?</w:sectPr>.*?</w:p>", x[:body_end], re.S))
+lastp = psps[-1]
+if not plain(x[lastp.end():body_end]):
+    inner = re.search(r"<w:sectPr.*?</w:sectPr>", lastp.group(), re.S).group()
+    x = x[:lastp.start()] + lastp.group().replace(inner, "") + "" + x[body_end + len(final_sp):].replace("</w:body>", re.sub(r'<w:type w:val="[^"]+"/>', "", inner) + "</w:body>", 1) if False else (
+        x[:lastp.start()] + lastp.group().replace(inner, "") + x[lastp.end():body_end] + re.sub(r'<w:type w:val="[^"]+"/>', "", inner) + x[body_end + len(final_sp):])
+
 assert "LENDER" not in re.sub(r"<[^>]+>", "", x) and "Lender" not in re.sub(r"<[^>]+>", "", x), "lender text remains"
 for t in ["{{SUB_NAME}}", "{{TRADE}}", "{{DATE}}", "{{EXHIBIT_B}}", "{{AMOUNT}}", "/sn1/", "/on1/", "{{SUB_ADDRESS}}"]:
     assert t in x, t
