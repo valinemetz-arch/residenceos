@@ -23,6 +23,8 @@ const nextConfig: NextConfig = {
   // module .../pdf.worker.mjs" the first time it runs on Vercel.
   outputFileTracingIncludes: {
     "/*": ["./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs"],
+    // The subcontract master template is read with fs at award time.
+    "/api/bids/[id]/award": ["./lib/templates/subcontract-template.docx"],
   },
 };
 

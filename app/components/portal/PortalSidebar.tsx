@@ -43,6 +43,7 @@ const HOMEOWNER_SECONDARY: NavItem[] = [
   { href: "/app/trade-access", label: "Trade Access", icon: Users },
   { href: "/app/spaces", label: "Spaces", icon: LayoutGrid },
   { href: "/app/assets", label: "Assets", icon: Package },
+  { href: "/app/bids", label: "Bids", icon: Gavel },
   { href: "/app/budget", label: "Budget", icon: DollarSign },
   { href: "/app/warranties", label: "Warranties", icon: ShieldCheck },
   { href: "/app/systems", label: "Systems", icon: Settings2 },

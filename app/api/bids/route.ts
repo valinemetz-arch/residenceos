@@ -1,8 +1,16 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
+import { getContractorId } from "@/lib/contractorSession";
+import { sendBidReceivedEmail } from "@/lib/email";
 import { prisma } from "@/lib/prisma";
+import { hasWriteAccess } from "@/lib/apiAuth";
 
+// Bid amounts are confidential: only the owner/admin (or the agent API key)
+// may list bids. Contractors see their own via /api/bids/my-bids.
 export async function GET(req: NextRequest) {
   try {
+    if (!(await hasWriteAccess(req))) {
+      return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
+    }
     const { searchParams } = new URL(req.url);
     const projectId = searchParams.get("projectId");
     const contractorId = searchParams.get("contractorId");
@@ -17,7 +25,14 @@ export async function GET(req: NextRequest) {
       where,
       include: {
         project: true,
-        contractor: true,
+        trade: true,
+        contractor: {
+          select: {
+            id: true, email: true, companyName: true, contactName: true, phone: true, address: true, website: true, logo: true,
+            licenseNumber: true, licenseExpiry: true, licenseStatus: true, licenseClassifications: true, description: true,
+            insuranceExpiry: true, insuranceDocument: true, licenseDocument: true,
+          },
+        },
         contract: {
           select: {
             id: true,
@@ -46,44 +61,31 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { projectId, contractorId, amount, notes, includesInstallation, installEstimate } = body;
+    const { projectId, tradeId, amount, notes, includesInstallation, installEstimate } = body;
 
-    // Get contractor ID from auth if not provided
-    let finalContractorId = contractorId;
-    if (!finalContractorId) {
-      // Try to get from token/session - for now, we'll require it to be passed
-      return NextResponse.json(
-        { success: false, message: "Contractor ID is required" },
-        { status: 400 }
-      );
+    // The bidder is always the logged-in contractor (never trusted from the body).
+    const contractorId = await getContractorId(req);
+    if (!contractorId) {
+      return NextResponse.json({ success: false, message: "Please sign in to submit a bid" }, { status: 401 });
+    }
+    if (!projectId || !amount || !tradeId) {
+      return NextResponse.json({ success: false, message: "Project, trade, and amount are required" }, { status: 400 });
+    }
+    const ownsTrade = await prisma.contractorTrade.findFirst({ where: { contractorId, tradeId } });
+    if (!ownsTrade) {
+      return NextResponse.json({ success: false, message: "Add this trade to your profile before bidding on it" }, { status: 400 });
     }
 
-    if (!projectId || !amount) {
-      return NextResponse.json(
-        { success: false, message: "projectId and amount are required" },
-        { status: 400 }
-      );
-    }
-
-    // Check if contractor already bid on this project
-    const existingBid = await prisma.bid.findFirst({
-      where: {
-        projectId,
-        contractorId: finalContractorId,
-      },
-    });
-
+    const existingBid = await prisma.bid.findFirst({ where: { projectId, contractorId, tradeId } });
     if (existingBid) {
-      return NextResponse.json(
-        { success: false, message: "You have already submitted a bid for this project" },
-        { status: 400 }
-      );
+      return NextResponse.json({ success: false, message: "You already submitted a bid for this trade on this project" }, { status: 400 });
     }
 
     const bid = await prisma.bid.create({
       data: {
         projectId,
-        contractorId: finalContractorId,
+        contractorId,
+        tradeId,
         amount: parseFloat(amount),
         notes: notes || null,
         includesInstallation: includesInstallation ?? null,
@@ -91,25 +93,15 @@ export async function POST(req: NextRequest) {
         submittedAt: new Date(),
         status: "pending",
       },
-      include: {
-        project: true,
-        contractor: true,
-      },
+      include: { project: true, contractor: true, trade: true },
     });
 
-    return NextResponse.json(
-      {
-        success: true,
-        data: bid,
-        message: "Bid submitted successfully",
-      },
-      { status: 201 }
-    );
+    after(() => sendBidReceivedEmail(bid));
+
+    const { password: _pw, ...contractor } = bid.contractor;
+    return NextResponse.json({ success: true, data: { ...bid, contractor }, message: "Bid submitted successfully" }, { status: 201 });
   } catch (error) {
     console.error(error);
-    return NextResponse.json(
-      { success: false, message: "Failed to submit bid" },
-      { status: 500 }
-    );
+    return NextResponse.json({ success: false, message: "Failed to submit bid" }, { status: 500 });
   }
 }

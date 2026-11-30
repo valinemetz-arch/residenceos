@@ -45,6 +45,8 @@ export default function ProjectDetails() {
   const [documents, setDocuments] = useState<Document[]>([]);
   const [loading, setLoading] = useState(true);
   const [submittingBid, setSubmittingBid] = useState(false);
+  const [myTrades, setMyTrades] = useState<{ id: string; name: string }[]>([]);
+  const [bidTradeId, setBidTradeId] = useState("");
   const [bidData, setBidData] = useState<BidData>({
     amount: "",
     notes: "",
@@ -80,6 +82,14 @@ export default function ProjectDetails() {
 
   useEffect(() => {
     if (authLoading || !contractor) return;
+    fetch("/api/contractor/trades")
+      .then((r) => (r.ok ? r.json() : { trades: [] }))
+      .then((d) => {
+        const t = (d.trades || []) as { id: string; name: string }[];
+        setMyTrades(t);
+        if (t.length === 1) setBidTradeId(t[0].id);
+      })
+      .catch(() => {});
     loadProjectData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId, authLoading, contractor]);
@@ -95,6 +105,10 @@ export default function ProjectDetails() {
       toast.error("Error", "Contractor not loaded");
       return;
     }
+    if (!bidTradeId) {
+      toast.error("Error", "Choose which trade this bid is for");
+      return;
+    }
 
     try {
       setSubmittingBid(true);
@@ -103,7 +117,7 @@ export default function ProjectDetails() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           projectId,
-          contractorId: contractor.id,
+          tradeId: bidTradeId,
           amount: parseFloat(bidData.amount),
           notes: bidData.notes,
           includesInstallation: bidData.includesInstallation,
@@ -243,6 +257,20 @@ export default function ProjectDetails() {
       <div className="card" style={{ marginTop: 26 }}>
         <h3 style={{ marginBottom: 14 }}>Submit Your Bid</h3>
         <form onSubmit={handleBidSubmit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <div>
+            <label style={{ display: "block", fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
+              Trade
+            </label>
+            <select value={bidTradeId} onChange={(e) => setBidTradeId(e.target.value)} style={{ width: "100%" }} required>
+              <option value="">Select the trade you&apos;re bidding</option>
+              {myTrades.map((t) => (
+                <option key={t.id} value={t.id}>{t.name}</option>
+              ))}
+            </select>
+            <p className="card-meta" style={{ marginTop: 4 }}>
+              Bidding more than one trade? Submit a separate bid for each. Add trades on your Profile page.
+            </p>
+          </div>
           <div>
             <label style={{ display: "block", fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
               Bid Amount ($)

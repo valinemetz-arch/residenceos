@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { authFetch } from "@/lib/authFetch";
 import { CheckCircle, Send, Loader2, AlertCircle } from "lucide-react";
 import { toast } from "@/lib/toast";
 
@@ -56,7 +57,7 @@ export default function ContractManagement() {
   const loadApprovedBids = async () => {
     try {
       setLoading(true);
-      const response = await fetch("/api/bids?status=approved");
+      const response = await authFetch("/api/bids?status=approved");
 
       if (response.ok) {
         const data = await response.json();

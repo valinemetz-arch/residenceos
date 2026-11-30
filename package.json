@@ -25,6 +25,7 @@
     "docusign-esign": "^10.0.0",
     "dotenv": "^17.4.2",
     "jose": "^6.2.5",
+    "jszip": "^3.10.2",
     "lucide-react": "^1.31.0",
     "next": "16.2.12",
     "nodemailer": "^9.0.5",

@@ -245,3 +245,44 @@ export async function testEmailConnection() {
     return false;
   }
 }
+
+// Emails every active owner account (falls back to OWNER_NOTIFY_EMAIL).
+export async function notifyOwners(subject: string, html: string) {
+  try {
+    const { prisma } = await import("@/lib/prisma");
+    const owners = await prisma.user.findMany({ where: { role: "owner", isActive: true }, select: { email: true } });
+    const to = owners.map((o) => o.email).concat(process.env.OWNER_NOTIFY_EMAIL ? [process.env.OWNER_NOTIFY_EMAIL] : []);
+    if (!to.length) return;
+    await transporter.sendMail({ from: FROM_EMAIL, to: [...new Set(to)].join(","), subject, html });
+  } catch (error) {
+    console.error("Failed to notify owners:", error);
+  }
+}
+
+export async function sendBidReceivedEmail(bid: { id: string; amount: number; notes?: string | null; contractor: { companyName: string; email: string; phone?: string | null }; trade?: { name: string } | null; project: { name: string } }) {
+  const amount = bid.amount.toLocaleString("en-US", { style: "currency", currency: "USD" });
+  await notifyOwners(
+    `New bid: ${bid.trade?.name || "General"} – ${bid.contractor.companyName} – ${amount}`,
+    `<h2>New bid on ${bid.project.name}</h2>
+     <p><strong>${bid.contractor.companyName}</strong> bid <strong>${amount}</strong> for <strong>${bid.trade?.name || "General"}</strong>.</p>
+     <p>${bid.contractor.email}${bid.contractor.phone ? " · " + bid.contractor.phone : ""}</p>
+     ${bid.notes ? `<blockquote style="background:#f4f4f2;padding:10px;border-left:4px solid #8a7a5c;">${bid.notes.replace(/</g, "&lt;")}</blockquote>` : ""}
+     <p><a href="${APP_URL}/app/bids" style="background:#2d2d2d;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px;display:inline-block;">Review bids</a></p>`
+  );
+}
+
+export async function sendAwardEmail(to: string, companyName: string, tradeName: string, amount: number) {
+  try {
+    await transporter.sendMail({
+      from: FROM_EMAIL,
+      to,
+      subject: `Awarded: ${tradeName} – 1330 Paseo de Caballo`,
+      html: `<h2>Congratulations, ${companyName}</h2>
+        <p>Your ${tradeName} bid of <strong>${amount.toLocaleString("en-US", { style: "currency", currency: "USD" })}</strong> for 1330 Paseo de Caballo has been awarded.</p>
+        <p>You'll receive the subcontract agreement from DocuSign separately. Please review and sign it; work can't start until it's signed and your documents (insurance, W-9, license) are on file.</p>
+        <p><a href="${APP_URL}/contractor/contracts">Open your contractor portal</a></p>`,
+    });
+  } catch (error) {
+    console.error("Failed to send award email:", error);
+  }
+}

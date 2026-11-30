@@ -393,6 +393,13 @@ model BudgetItem {
   paidDate      DateTime?
   notes         String?
 
+  // Secured (awarded) price - set when a bid is awarded; locked against edits
+  tradeId        String?
+  trade          Trade?    @relation(fields: [tradeId], references: [id], onDelete: SetNull)
+  securedAmount  Float?
+  securedBidId   String?
+  lockedAt       DateTime?
+
   // Attachments for invoices, bids, etc
   photos        Photo[]
   documents     Document[]
@@ -582,6 +589,8 @@ model Trade {
   suggestedDocPages DocumentPage[] @relation("DocPageSuggestedTrade")
   confirmedDocPages DocumentPage[] @relation("DocPageConfirmedTrade")
   resourceAccess TradeResourceAccess[]
+  bids          Bid[]
+  budgetItems   BudgetItem[]
 
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
@@ -789,6 +798,9 @@ model Bid {
   contractor    Contractor @relation(fields: [contractorId], references: [id], onDelete: Cascade)
 
   // Bid Details
+  tradeId       String?   // which trade this bid is for (a sub may bid several trades)
+  trade         Trade?    @relation(fields: [tradeId], references: [id], onDelete: SetNull)
+
   amount        Float
   notes         String?
   includesInstallation Boolean? // whether this bid amount includes installation labor

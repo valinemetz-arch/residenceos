@@ -322,3 +322,45 @@ export function verifyWebhookSignature(
   // In production, implement proper HMAC-SHA256 verification
   return signature && body ? true : false;
 }
+
+/**
+ * Send a generated document (e.g. a filled subcontract .docx) for signature.
+ * Signers sign in routing order; each signer's Sign Here / Date Signed tabs
+ * are placed at their hidden anchor text in the document (e.g. "/sn1/").
+ */
+export async function sendDocumentForSignature(opts: {
+  documentBase64: string;
+  fileName: string;
+  fileExtension: string;
+  emailSubject: string;
+  signers: { email: string; name: string; routingOrder: number; anchor: string }[];
+}): Promise<{ envelopeId: string; status: string }> {
+  const accessToken = await getAccessToken();
+  const accountId = process.env.DOCUSIGN_ACCOUNT_ID;
+  if (!accountId) throw new Error("Missing DocuSign account ID");
+  const body = {
+    emailSubject: opts.emailSubject.slice(0, 100),
+    status: "sent",
+    documents: [{ documentBase64: opts.documentBase64, name: opts.fileName, fileExtension: opts.fileExtension, documentId: "1" }],
+    recipients: {
+      signers: opts.signers.map((s, i) => ({
+        email: s.email,
+        name: s.name,
+        recipientId: String(i + 1),
+        routingOrder: String(s.routingOrder),
+        tabs: {
+          signHereTabs: [{ anchorString: s.anchor, anchorUnits: "pixels", anchorYOffset: "-18", anchorXOffset: "0" }],
+          dateSignedTabs: [{ anchorString: s.anchor, anchorUnits: "pixels", anchorYOffset: "-18", anchorXOffset: "150" }],
+        },
+      })),
+    },
+  };
+  const res = await fetch(`${DOCUSIGN_API_BASE}/accounts/${accountId}/envelopes`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`DocuSign envelope failed: ${(await res.text()).slice(0, 300)}`);
+  const data = (await res.json()) as { envelopeId: string; status: string };
+  return { envelopeId: data.envelopeId, status: data.status };
+}

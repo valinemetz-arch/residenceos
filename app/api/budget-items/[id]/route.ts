@@ -49,6 +49,22 @@ export async function PUT(
     const { id } = await params;
     const body = await req.json();
 
+    // Secured (awarded) lines are locked: the price only changes through a
+    // change order or an explicit unlock by the owner.
+    const existing = await prisma.budgetItem.findUnique({ where: { id } });
+    if (existing?.lockedAt && !body.unlock) {
+      const changed =
+        (body.budgetedAmount !== undefined && Number(body.budgetedAmount) !== existing.budgetedAmount) ||
+        (body.securedAmount !== undefined && Number(body.securedAmount) !== existing.securedAmount) ||
+        (body.vendor !== undefined && (body.vendor || null) !== existing.vendor);
+      if (changed) {
+        return NextResponse.json(
+          errorResponse("This line is a secured (awarded) price and is locked. Use a change order, or unlock it first."),
+          { status: 409 }
+        );
+      }
+    }
+
     const budgetItem = await prisma.budgetItem.update({
       where: { id },
       data: {
@@ -56,7 +72,7 @@ export async function PUT(
         description: body.description,
         budgetedAmount: body.budgetedAmount || 0,
         actualAmount: body.actualAmount || null,
-        status: body.status || "pending",
+        status: body.status || existing?.status || "pending",
         spaceId: body.spaceId || null,
         assetId: body.assetId || null,
         systemId: body.systemId || null,
@@ -64,6 +80,7 @@ export async function PUT(
         dueDate: body.dueDate ? new Date(body.dueDate) : null,
         paidDate: body.paidDate ? new Date(body.paidDate) : null,
         notes: body.notes || null,
+        ...(body.unlock ? { lockedAt: null } : {}),
       },
       include: {
         space: { select: { id: true, name: true } },
