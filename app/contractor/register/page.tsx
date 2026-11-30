@@ -81,7 +81,7 @@ export default function ContractorRegisterPage() {
       setSuccess(true);
       setTimeout(() => {
         router.push("/contractor/login");
-      }, 2000);
+      }, 5000);
     } catch (err) {
       setError(err instanceof Error ? err.message : "An error occurred");
     } finally {
@@ -100,7 +100,7 @@ export default function ContractorRegisterPage() {
             Registration Successful!
           </h2>
           <p className="text-center text-[#5A5A5A] dark:text-[#A8A8A8] mb-6">
-            Your contractor account has been created. Redirecting to login...
+            Your contractor account has been created. After you sign in, upload your certificate of insurance on your Profile page – it's required before you can bid. Redirecting to login...
           </p>
         </div>
       </div>

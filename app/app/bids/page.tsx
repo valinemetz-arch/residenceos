@@ -17,7 +17,7 @@ interface Bid {
   trade: { id: string; name: string } | null;
   contractor: {
     id: string; companyName: string; contactName: string | null; email: string; phone: string | null; website: string | null;
-    logo: string | null; licenseNumber: string | null; licenseStatus: string | null; licenseExpiry: string | null; insuranceExpiry: string | null;
+    logo: string | null; licenseNumber: string | null; insuranceDocument: string | null; licenseDocument: string | null; licenseStatus: string | null; licenseExpiry: string | null; insuranceExpiry: string | null;
   };
   contract: { id: string; status: string; sentAt: string; signedAt: string | null } | null;
 }
@@ -115,7 +115,11 @@ export default function BidsPage() {
                     <div style={{ fontSize: 13, marginTop: 6, display: "flex", gap: 6, alignItems: "center" }}>
                       {/active/i.test(b.contractor.licenseStatus || "") ? <ShieldCheck size={14} color="#3a7d44" /> : <ShieldAlert size={14} color="#b8742a" />}
                       {b.contractor.licenseNumber ? `CSLB #${b.contractor.licenseNumber}${b.contractor.licenseStatus ? ` – ${b.contractor.licenseStatus}` : " – verify on CSLB"}` : "No license # on file"}
-                      {b.contractor.insuranceExpiry ? ` · Insurance exp. ${new Date(b.contractor.insuranceExpiry).toLocaleDateString()}` : " · No insurance on file"}
+                      {b.contractor.insuranceExpiry ? ` · Insurance exp. ${new Date(b.contractor.insuranceExpiry).toLocaleDateString()}` : ""}
+                      {b.contractor.insuranceDocument ? (
+                        <a href={getAccessibleBlobUrl(b.contractor.insuranceDocument)} target="_blank" rel="noreferrer">· View insurance certificate</a>
+                      ) : " · No insurance on file"}
+                      {b.contractor.licenseDocument && <a href={getAccessibleBlobUrl(b.contractor.licenseDocument)} target="_blank" rel="noreferrer">· View license</a>}
                     </div>
                     {(b.notes || b.installEstimate || b.includesInstallation === false) && (
                       <p style={{ fontSize: 13, margin: "6px 0 0" }}>

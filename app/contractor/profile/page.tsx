@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Loader2, Wand2, ShieldCheck, ShieldAlert, Globe, Phone, MapPin } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { getAccessibleBlobUrl } from "@/lib/blob-url";
+import { upload } from "@vercel/blob/client";
 import TradeSelector from "@/app/components/admin/TradeSelector";
 import { PortalShell } from "@/app/components/portal/PortalShell";
 import { PortalHeader } from "@/app/components/portal/PortalHeader";
@@ -189,23 +190,17 @@ export default function ContractorProfile() {
     try {
       setSaving(true);
 
-      // Upload files if any
+      // Upload files straight to private Blob storage (owner-only path), then
+      // save the resulting URLs on the profile.
       const uploadedDocs: Record<string, string> = {};
       for (const [field, file] of Object.entries(uploads)) {
         if (file) {
-          const formDataObj = new FormData();
-          formDataObj.append("file", file);
-          formDataObj.append("type", "contractor_credential");
-
-          const uploadResponse = await fetch("/api/upload", {
-            method: "POST",
-            body: formDataObj,
+          const safe = file.name.replace(/[^A-Za-z0-9._-]+/g, "-");
+          const blob = await upload(`uploads/document/owner/credentials/${authContractor?.id || "contractor"}/${field}-${Date.now()}-${safe}`, file, {
+            access: "private",
+            handleUploadUrl: "/api/upload/client",
           });
-
-          if (uploadResponse.ok) {
-            const uploadData = await uploadResponse.json();
-            uploadedDocs[field] = uploadData.url;
-          }
+          uploadedDocs[field] = blob.url;
         }
       }
 
@@ -426,7 +421,7 @@ export default function ContractorProfile() {
                 />
                 {profile?.licenseDocument && (
                   <p className="card-meta" style={{ marginTop: 4 }}>
-                    Current: {profile.licenseDocument}
+                    <a href={getAccessibleBlobUrl(profile.licenseDocument)} target="_blank" rel="noreferrer">View current file</a>
                   </p>
                 )}
               </div>
@@ -444,7 +439,7 @@ export default function ContractorProfile() {
               </div>
 
               <div>
-                <label style={labelStyle}>Upload Insurance Certificate (PDF/Image)</label>
+                <label style={labelStyle}>Certificate of Insurance (PDF/image) – required before you can bid</label>
                 <input
                   type="file"
                   accept=".pdf,.jpg,.jpeg,.png,.webp"
@@ -455,7 +450,7 @@ export default function ContractorProfile() {
                 />
                 {profile?.insuranceDocument && (
                   <p className="card-meta" style={{ marginTop: 4 }}>
-                    Current: {profile.insuranceDocument}
+                    <a href={getAccessibleBlobUrl(profile.insuranceDocument)} target="_blank" rel="noreferrer">View current file</a>
                   </p>
                 )}
               </div>

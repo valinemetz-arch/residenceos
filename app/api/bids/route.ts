@@ -76,6 +76,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, message: "Add this trade to your profile before bidding on it" }, { status: 400 });
     }
 
+    const me = await prisma.contractor.findUnique({ where: { id: contractorId }, select: { insuranceDocument: true, insuranceExpiry: true } });
+    if (!me?.insuranceDocument) {
+      return NextResponse.json({ success: false, message: "Upload your certificate of insurance on your Profile page before bidding" }, { status: 400 });
+    }
+    if (me.insuranceExpiry && me.insuranceExpiry < new Date()) {
+      return NextResponse.json({ success: false, message: "Your insurance on file has expired. Upload a current certificate on your Profile page." }, { status: 400 });
+    }
+
     const existingBid = await prisma.bid.findFirst({ where: { projectId, contractorId, tradeId } });
     if (existingBid) {
       return NextResponse.json({ success: false, message: "You already submitted a bid for this trade on this project" }, { status: 400 });
