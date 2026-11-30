@@ -212,6 +212,7 @@ model Document {
   id            String    @id @default(cuid())
   name          String
   type          String    // plan, permit, submittal, report, invoice, photo, other
+  warrantyCheckedAt DateTime? // set once the spec has been scanned for manufacturer warranties
   fileUrl       String
   fileName      String
   fileSize      Int?
@@ -466,8 +467,8 @@ model Warranty {
   // Coverage Details
   description   String?   // What's covered
   coverageScope String?   // Full, Limited, etc
-  startDate     DateTime  // Warranty start date
-  endDate       DateTime  // Warranty expiration date
+  startDate     DateTime? // Warranty start (install/purchase date) - empty until installed
+  endDate       DateTime? // Warranty expiration - computed from startDate + months
   months        Int?      // Duration in months
 
   // Links to Assets/Systems
@@ -489,8 +490,19 @@ model Warranty {
   serialNumber  String?
   proofOfPurchase String? // Invoice reference
 
+  // Product registration with the manufacturer
+  modelNumber          String?
+  registrationUrl      String?
+  registrationRequired Boolean?
+  registrationDeadline String?   // e.g. "within 60 days of purchase"
+  registrationStatus   String    @default("not_registered") // not_registered, registered, not_required
+  registeredAt         DateTime?
+  warrantyDocUrl       String?   // manufacturer's warranty document (original link; a copy is saved in documents)
+  sourceDocumentId     String?   // the spec sheet this warranty was pulled from
+  intakeData           Json?
+
   // Status Tracking
-  status        String    @default("active") // active, expired, claimed, voided
+  status        String    @default("active") // pending_install, active, expired, claimed, voided
   isExpired     Boolean   @default(false)
 
   // Documents (warranty cards, certificates, etc)

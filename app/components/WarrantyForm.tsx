@@ -26,8 +26,8 @@ interface Warranty {
   title: string;
   description: string | null;
   coverageScope: string | null;
-  startDate: string;
-  endDate: string;
+  startDate: string | null;
+  endDate: string | null;
   months: number | null;
   assetId: string | null;
   spaceId: string | null;
@@ -186,8 +186,8 @@ export function WarrantyForm({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!formData.title || !formData.startDate || !formData.endDate) {
-      toast.error("Validation failed", "Title, start date, and end date are required");
+    if (!formData.title) {
+      toast.error("Validation failed", "Title is required");
       return;
     }
 
@@ -379,7 +379,7 @@ export function WarrantyForm({
               <input
                 type="date"
                 name="startDate"
-                value={formData.startDate}
+                value={formData.startDate ? String(formData.startDate).slice(0, 10) : ""}
                 onChange={handleChange}
                 style={{ width: "100%" }}
               />
@@ -389,7 +389,7 @@ export function WarrantyForm({
               <input
                 type="date"
                 name="endDate"
-                value={formData.endDate}
+                value={formData.endDate ? String(formData.endDate).slice(0, 10) : ""}
                 onChange={handleChange}
                 style={{ width: "100%" }}
               />

@@ -11,10 +11,11 @@ export async function GET(request: Request) {
   try {
     const warranties = await prisma.warranty.findMany({
       include: {
-        asset: { select: { id: true, name: true } },
+        asset: { select: { id: true, name: true, model: true, installDate: true, purchaseDate: true, manualUrl: true } },
         space: { select: { id: true, name: true } },
+        documents: { select: { id: true, name: true, fileUrl: true, type: true } },
       },
-      orderBy: { endDate: "asc" },
+      orderBy: [{ endDate: { sort: "asc", nulls: "last" } }, { title: "asc" }],
     });
 
     return NextResponse.json<ApiResponse<typeof warranties>>({
@@ -51,9 +52,9 @@ export async function POST(request: Request) {
       status,
     } = body;
 
-    if (!title || !startDate || !endDate) {
+    if (!title) {
       return NextResponse.json<ApiResponse<unknown>>(
-        { success: false, error: "Title, start date, and end date are required" },
+        { success: false, error: "Title is required" },
         { status: 400 }
       );
     }
@@ -63,8 +64,8 @@ export async function POST(request: Request) {
         title,
         description,
         coverageScope,
-        startDate: new Date(startDate),
-        endDate: new Date(endDate),
+        startDate: startDate ? new Date(startDate) : null,
+        endDate: endDate ? new Date(endDate) : null,
         months,
         status,
         provider,
@@ -73,7 +74,7 @@ export async function POST(request: Request) {
         website,
         claimProcess,
         serialNumber,
-        isExpired: new Date(endDate) < new Date(),
+        isExpired: endDate ? new Date(endDate) < new Date() : false,
         ...(assetId && { asset: { connect: { id: assetId } } }),
         ...(spaceId && { space: { connect: { id: spaceId } } }),
       },

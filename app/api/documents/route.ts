@@ -1,4 +1,8 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
+import { looksLikeProductSpec, processSpecForWarranties } from "@/lib/warrantyIntake";
+
+// Spec-sheet uploads trigger a background warranty pull (web research + PDF save).
+export const maxDuration = 300;
 import { prisma } from "@/lib/prisma";
 import { successResponse, errorResponse } from "@/lib/api";
 import { hasWriteAccess } from "@/lib/apiAuth";
@@ -82,6 +86,17 @@ export async function POST(req: NextRequest) {
         visibleToAll: !!body.visibleToAll,
       },
     });
+
+    // Product spec / manual? Pull its manufacturer warranty onto the Warranties page.
+    if (looksLikeProductSpec(document) && !document.fileUrl.includes("/uploads/document/owner/")) {
+      after(async () => {
+        try {
+          await processSpecForWarranties(document.id);
+        } catch (e) {
+          console.error("Warranty intake failed for", document.id, e);
+        }
+      });
+    }
 
     return NextResponse.json(successResponse(document, "Document created"), {
       status: 201,

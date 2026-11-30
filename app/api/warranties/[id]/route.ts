@@ -74,8 +74,8 @@ export async function PUT(
         title,
         description,
         coverageScope,
-        startDate: new Date(startDate),
-        endDate: new Date(endDate),
+        startDate: startDate ? new Date(startDate) : null,
+        endDate: endDate ? new Date(endDate) : null,
         months,
         status,
         provider,
@@ -131,5 +131,28 @@ export async function DELETE(
       { success: false, error: "Failed to delete warranty" },
       { status: 500 }
     );
+  }
+}
+
+
+// PATCH /api/warranties/:id - partial update (e.g. mark the product registered).
+export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  try {
+    const b = await request.json();
+    const data: Record<string, unknown> = {};
+    if (b.registrationStatus !== undefined) {
+      data.registrationStatus = b.registrationStatus;
+      data.registeredAt = b.registrationStatus === "registered" ? (b.registeredAt ? new Date(b.registeredAt) : new Date()) : null;
+    }
+    if (b.serialNumber !== undefined) data.serialNumber = b.serialNumber || null;
+    if (b.proofOfPurchase !== undefined) data.proofOfPurchase = b.proofOfPurchase || null;
+    if (b.notes !== undefined) data.notes = b.notes || null;
+    if (b.status !== undefined) data.status = b.status;
+    const warranty = await prisma.warranty.update({ where: { id }, data });
+    return NextResponse.json({ success: true, data: warranty });
+  } catch (error) {
+    console.error("Error patching warranty:", error);
+    return NextResponse.json({ success: false, error: "Failed to update warranty" }, { status: 500 });
   }
 }

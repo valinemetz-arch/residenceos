@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { successResponse, errorResponse } from "@/lib/api";
+import { startWarrantyClock } from "@/lib/warrantyIntake";
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -47,6 +48,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       include: { space: true, system: true, trade: true },
     });
 
+    // Installed / purchased: start the clock on this product's pending warranties.
+    if (data.installDate || data.purchaseDate) await startWarrantyClock(id);
     return NextResponse.json(successResponse(updated, "Asset updated"));
   } catch (error) {
     console.error(error);
