@@ -12,7 +12,7 @@ model User {
   email                   String    @unique
   password                String    // hashed
   name                    String?
-  role                    String    @default("viewer") // owner, admin, viewer
+  role                    String    @default("viewer") // owner, admin, viewer, lender
   company                 String?
   isActive                Boolean   @default(true)
   lastLoginAt             DateTime?
@@ -213,6 +213,7 @@ model Document {
   name          String
   type          String    // plan, permit, submittal, report, invoice, photo, other
   warrantyCheckedAt DateTime? // set once the spec has been scanned for manufacturer warranties
+  lenderCategory String?   // construction-loan checklist key (see lib/lenderChecklist.ts); shown on the lender portal
   fileUrl       String
   fileName      String
   fileSize      Int?

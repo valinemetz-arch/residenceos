@@ -59,9 +59,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Only owner/admin (or the agent key) may tag a document for the lender portal.
+    const lenderCategory = body.lenderCategory && (await hasWriteAccess(req)) ? String(body.lenderCategory) : null;
+
     const document = await prisma.document.create({
       data: {
         name: body.name,
+        lenderCategory,
         type: body.type || "other",
         fileUrl: body.fileUrl,
         fileName: body.fileName,
@@ -88,7 +92,7 @@ export async function POST(req: NextRequest) {
     });
 
     // Product spec / manual? Pull its manufacturer warranty onto the Warranties page.
-    if (looksLikeProductSpec(document) && !document.fileUrl.includes("/uploads/document/owner/")) {
+    if (looksLikeProductSpec(document) && !document.lenderCategory && !document.fileUrl.includes("/uploads/document/owner/")) {
       after(async () => {
         try {
           await processSpecForWarranties(document.id);

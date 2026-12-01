@@ -79,6 +79,7 @@ export async function POST(req: NextRequest) {
 
     // Create token
     const token = await createToken(user.id);
+    prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } }).catch(() => {});
 
     return NextResponse.json(
       successResponse({

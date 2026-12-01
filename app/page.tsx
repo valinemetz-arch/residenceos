@@ -27,7 +27,7 @@ export default function LoginPage() {
         const data = await res.json();
         localStorage.setItem("token", data.data.token);
         localStorage.setItem("user", JSON.stringify(data.data.user));
-        router.push("/app");
+        router.push(data.data.user.role === "lender" ? "/lender/portal" : "/app");
       } else {
         setError("Invalid credentials");
       }
