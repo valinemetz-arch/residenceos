@@ -69,6 +69,7 @@ export function AssetListWithForms() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<string>("All");
   const [tradeFilter, setTradeFilter] = useState<string>("All");
+  const [roomFilter, setRoomFilter] = useState<string>("All");
 
   const loadData = async () => {
     try {
@@ -161,9 +162,12 @@ export function AssetListWithForms() {
         (a.system?.name || UNCATEGORIZED) === categoryFilter;
       const tradeMatch =
         tradeFilter === "All" || (a.trade?.name || UNASSIGNED_TRADE) === tradeFilter;
-      return categoryMatch && tradeMatch;
+      const roomMatch = roomFilter === "All" || (a.space?.name || "No room") === roomFilter;
+      return categoryMatch && tradeMatch && roomMatch;
     });
-  }, [assets, categoryFilter, tradeFilter]);
+  }, [assets, categoryFilter, tradeFilter, roomFilter]);
+
+  const roomOptions = useMemo(() => ["All", ...[...new Set(assets.map((a) => a.space?.name || "No room"))].sort()], [assets]);
 
   if (loading) {
     return (
@@ -199,50 +203,35 @@ export function AssetListWithForms() {
         </button>
         <button className="btn btn-primary" onClick={handleAddClick}>
           <Plus size={16} strokeWidth={1.8} />
-          Add Asset
+          Add Selection
         </button>
       </div>
 
-      {/* Category Filter */}
+      {/* Filters: room, category, trade */}
       {assets.length > 0 && (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 8 }}>
-          {categoryOptions.map((cat) => (
-            <button
-              key={cat}
-              className="btn"
-              style={filterBtnStyle(categoryFilter === cat)}
-              onClick={() => setCategoryFilter(cat)}
-            >
-              {cat}
-              {cat !== "All" &&
-                ` (${assets.filter((a) => (a.system?.name || UNCATEGORIZED) === cat).length})`}
-            </button>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 18, alignItems: "center" }}>
+          {([
+            ["Room", roomFilter, setRoomFilter, roomOptions],
+            ["Category", categoryFilter, setCategoryFilter, categoryOptions],
+            ["Trade", tradeFilter, setTradeFilter, tradeOptions],
+          ] as [string, string, (v: string) => void, string[]][]).map(([label, value, set, opts]) => (
+            <label key={label} style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 13 }}>
+              {label}
+              <select value={value} onChange={(e) => set(e.target.value)}>
+                {opts.map((o) => (
+                  <option key={o} value={o}>{o === "All" ? `All (${assets.length})` : o}</option>
+                ))}
+              </select>
+            </label>
           ))}
-        </div>
-      )}
-
-      {/* Trade Filter */}
-      {assets.length > 0 && (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 18 }}>
-          {tradeOptions.map((trade) => (
-            <button
-              key={trade}
-              className="btn"
-              style={filterBtnStyle(tradeFilter === trade)}
-              onClick={() => setTradeFilter(trade)}
-            >
-              {trade}
-              {trade !== "All" &&
-                ` (${assets.filter((a) => (a.trade?.name || UNASSIGNED_TRADE) === trade).length})`}
-            </button>
-          ))}
+          <span className="card-meta" style={{ fontSize: 13 }}>{filteredAssets.length} shown</span>
         </div>
       )}
 
       {/* Assets Table */}
       {assets.length === 0 ? (
         <div className="card" style={{ textAlign: "center", padding: 32 }}>
-          <p className="card-meta">No assets yet. Create one to get started.</p>
+          <p className="card-meta">No selections yet. Add one, or upload spec sheets and they're added automatically.</p>
           <button className="btn btn-primary" style={{ marginTop: 16 }} onClick={handleAddClick}>
             Create First Asset
           </button>

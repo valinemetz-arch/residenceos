@@ -30,39 +30,31 @@ interface NavItem {
   exact?: boolean;
 }
 
+// Owner / GC: four everyday pages up top, everything else under "More".
 const HOMEOWNER_PRIMARY: NavItem[] = [
   { href: "/app", label: "Overview", icon: LayoutDashboard, exact: true },
   { href: "/app/tasks", label: "Tasks", icon: ClipboardList },
   { href: "/app/photos", label: "Photos", icon: ImageIcon },
-  { href: "/app/project", label: "Project", icon: FolderOpen },
   { href: "/app/messages", label: "Messages", icon: MessageSquare },
 ];
 
 const HOMEOWNER_SECONDARY: NavItem[] = [
-  { href: "/app/reference", label: "Field Reference", icon: BookOpen },
-  { href: "/app/trade-access", label: "Trade Access", icon: Users },
-  { href: "/app/spaces", label: "Spaces", icon: LayoutGrid },
-  { href: "/app/assets", label: "Assets", icon: Package },
   { href: "/app/bids", label: "Bids", icon: Gavel },
   { href: "/app/budget", label: "Budget", icon: DollarSign },
+  { href: "/app/assets", label: "Selections", icon: Package },
+  { href: "/app/takeoffs", label: "Takeoffs", icon: FileText },
   { href: "/app/warranties", label: "Warranties", icon: ShieldCheck },
-  { href: "/app/systems", label: "Systems", icon: Settings2 },
-  { href: "/app/reports", label: "Reports", icon: FileText },
+  { href: "/app/project", label: "Documents", icon: FolderOpen },
 ];
 
+// Subcontractor: their trade's scope on the overview, a thread with the owner/GC, their bids, their profile.
 const CONTRACTOR_PRIMARY: NavItem[] = [
-  { href: "/contractor", label: "Overview", icon: LayoutDashboard, exact: true },
-  { href: "/contractor/reference", label: "Field Reference", icon: BookOpen },
-  { href: "/contractor/tasks", label: "Tasks", icon: ClipboardList },
-  { href: "/contractor/photos", label: "Photos", icon: ImageIcon },
-  { href: "/contractor/project", label: "Project", icon: FolderOpen },
+  { href: "/contractor", label: "My Scope", icon: LayoutDashboard, exact: true },
   { href: "/contractor/messages", label: "Messages", icon: MessageSquare },
+  { href: "/contractor/bids", label: "Bids", icon: Gavel },
 ];
 
 const CONTRACTOR_SECONDARY: NavItem[] = [
-  { href: "/contractor/available-projects", label: "Available Projects", icon: Briefcase },
-  { href: "/contractor/bids", label: "Bids", icon: Gavel },
-  { href: "/contractor/contracts", label: "Contracts", icon: FileCheck },
   { href: "/contractor/profile", label: "Profile", icon: UserCog },
 ];
 
@@ -119,6 +111,9 @@ export function PortalSidebar({ role, identityName, trade }: PortalSidebarProps)
 
       <div className="hr" style={{ margin: "14px 0" }} />
 
+      {!isContractor && (
+        <div style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: 1, color: "var(--color-neutral-500)", padding: "0 10px 6px" }}>More</div>
+      )}
       <NavGroup items={secondary} isActive={isActive} />
 
       <div style={{ flex: 1 }} />

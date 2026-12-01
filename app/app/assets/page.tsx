@@ -8,7 +8,7 @@ export default async function AssetsPage() {
 
   return (
     <div>
-      <PortalHeader projectName={house.name} pageTitle="Assets" phase={house.phase} />
+      <PortalHeader projectName={house.name} pageTitle="Selections" phase={house.phase} />
       <AssetListWithForms />
     </div>
   );
