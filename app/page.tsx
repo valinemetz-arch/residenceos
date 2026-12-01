@@ -6,8 +6,8 @@ import Image from "next/image";
 
 export default function LoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("vali@legacyandlandgroup.com");
-  const [password, setPassword] = useState("demo123");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -140,15 +140,6 @@ export default function LoginPage() {
             </div>
           </form>
 
-          {/* Demo Info */}
-          <div className="mt-8 pt-6 border-t border-[#D4D9CE]">
-            <p className="text-xs text-center text-[#5A5A5A] letter-spacing-wide">
-              Demo credentials pre-filled
-            </p>
-            <p className="text-xs text-center text-[#8A8A8A] mt-2 letter-spacing-wide">
-              Click &quot;Sign In&quot; to continue
-            </p>
-          </div>
         </div>
 
         {/* Footer Text */}

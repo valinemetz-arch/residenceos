@@ -79,7 +79,7 @@ const test = (path: string, patterns: RegExp[]) => patterns.some((re) => re.test
 
 // Open to anyone (the handler does its own checks, if any).
 const PUBLIC_ANY = [
-  /^auth\/(login|logout)$/,
+  /^auth\/(login|logout|change-password)$/, // change-password checks the token + current password itself
   /^auth\/contractor\/(login|signup|me)$/,
   /^admin\/signup$/,
   /^admin\/invitations\/[^/]+$/,

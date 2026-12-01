@@ -45,6 +45,7 @@ const HOMEOWNER_SECONDARY: NavItem[] = [
   { href: "/app/takeoffs", label: "Takeoffs", icon: FileText },
   { href: "/app/warranties", label: "Warranties", icon: ShieldCheck },
   { href: "/app/project", label: "Documents", icon: FolderOpen },
+  { href: "/app/account", label: "Account", icon: UserCog },
 ];
 
 // Subcontractor: their trade's scope on the overview, a thread with the owner/GC, their bids, their profile.
