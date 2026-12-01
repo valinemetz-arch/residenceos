@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Trash2, Loader2, Image as ImageIcon } from "lucide-react";
 import { toast } from "@/lib/toast";
+import { getAccessibleBlobUrl } from "@/lib/blob-url";
 
 interface PlatePhoto {
   id: string;
@@ -34,7 +35,7 @@ export function PhotoPlateGrid({ photos: initial }: { photos: PlatePhoto[] }) {
       {photos.map((photo) => (
         <div key={photo.id} className="plate" style={{ aspectRatio: "1", padding: 0, overflow: "hidden", position: "relative" }} title={photo.caption ?? undefined}>
           {photo.url ? (
-            <img src={photo.url} alt={photo.caption || "Jobsite photo"} />
+            <img src={getAccessibleBlobUrl(photo.url)} alt={photo.caption || "Jobsite photo"} loading="lazy" />
           ) : (
             <div
               style={{

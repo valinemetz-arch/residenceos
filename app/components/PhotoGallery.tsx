@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Trash2, Loader2 } from "lucide-react";
 import { toast } from "@/lib/toast";
+import { getAccessibleBlobUrl } from "@/lib/blob-url";
 
 interface Photo {
   id: string;
@@ -55,7 +56,8 @@ export function PhotoGallery({ photos, onDelete }: PhotoGalleryProps) {
           className="group relative rounded-lg border border-[#D4D9CE] overflow-hidden dark:border-[#1F1F1F]"
         >
           <img
-            src={photo.url}
+            src={getAccessibleBlobUrl(photo.url)}
+            loading="lazy"
             alt={photo.caption || "Photo"}
             className="h-40 w-full object-cover"
           />
