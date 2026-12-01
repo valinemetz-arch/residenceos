@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { jwtVerify } from "jose";
+import { CONTRACTOR_JWT_SECRET } from "@/lib/secrets";
 
-const JWT_SECRET = new TextEncoder().encode(
-  process.env.JWT_SECRET || "your-secret-key-change-in-production"
-);
+const JWT_SECRET = CONTRACTOR_JWT_SECRET;
 
 async function getContractorId(req: NextRequest): Promise<string | null> {
   const token = req.cookies.get("token")?.value;

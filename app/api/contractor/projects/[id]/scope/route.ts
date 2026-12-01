@@ -2,10 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { jwtVerify } from "jose";
 import { effectiveTradeIds } from "@/lib/contractorTrades";
+import { CONTRACTOR_JWT_SECRET } from "@/lib/secrets";
 
-const JWT_SECRET = new TextEncoder().encode(
-  process.env.JWT_SECRET || "your-secret-key-change-in-production"
-);
+const JWT_SECRET = CONTRACTOR_JWT_SECRET;
 
 // Document types safe to hand to bidding contractors - manufacturer specs
 // and submittals they need to bid accurately, never financial/internal docs

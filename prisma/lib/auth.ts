@@ -1,9 +1,8 @@
 import * as bcrypt from "bcryptjs";
 import { jwtVerify, SignJWT } from "jose";
+import { OWNER_JWT_SECRET } from "@/lib/secrets";
 
-const secret = new TextEncoder().encode(
-  process.env.NEXTAUTH_SECRET || "your-secret-key"
-);
+const secret = OWNER_JWT_SECRET;
 
 export async function hashPassword(password: string): Promise<string> {
   const salt = await bcrypt.genSalt(10);

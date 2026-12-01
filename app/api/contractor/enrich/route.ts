@@ -3,10 +3,11 @@ import { jwtVerify } from "jose";
 import { prisma } from "@/lib/prisma";
 import { hasWriteAccess } from "@/lib/apiAuth";
 import { enrichContractor } from "@/lib/contractorEnrich";
+import { CONTRACTOR_JWT_SECRET } from "@/lib/secrets";
 
 export const maxDuration = 60;
 
-const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET || "your-secret-key-change-in-production");
+const JWT_SECRET = CONTRACTOR_JWT_SECRET;
 
 // POST /api/contractor/enrich
 // - A logged-in contractor refreshes their own profile (optionally saving a new website / license # first).

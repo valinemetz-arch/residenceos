@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { jwtVerify } from "jose";
 import { timingSafeEqual } from "crypto";
 import { prisma } from "@/lib/prisma";
+import { CONTRACTOR_JWT_SECRET, OWNER_JWT_SECRET } from "@/lib/secrets";
 
 // Central access control for every /api route and the owner app pages.
 //
@@ -23,8 +24,8 @@ type Who =
   | { kind: "contractor"; id: string }
   | { kind: "anon" };
 
-const OWNER_SECRET = new TextEncoder().encode(process.env.NEXTAUTH_SECRET || "your-secret-key");
-const CONTRACTOR_SECRET = new TextEncoder().encode(process.env.JWT_SECRET || "your-secret-key-change-in-production");
+const OWNER_SECRET = OWNER_JWT_SECRET;
+const CONTRACTOR_SECRET = CONTRACTOR_JWT_SECRET;
 const OWNER_ONLY_FILES = "/uploads/document/owner/";
 
 function agentKeyOk(req: NextRequest) {

@@ -38,27 +38,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // First-time login for the property owner: provision a real owner
-    // account instead of relying on a fake, non-database "demo-user" id.
-    // (That fake id used to break every admin-only endpoint, since they
-    // all look the logged-in user up by id.) This only fires when no
-    // account exists yet for this email, so it can never override a real
-    // account's password.
-    const isOwnerFirstLogin =
-      !user &&
-      normalizedEmail === "vali@legacyandlandgroup.com" &&
-      normalizedPassword === "demo123";
-
-    if (isOwnerFirstLogin) {
-      user = await prisma.user.create({
-        data: {
-          email: normalizedEmail,
-          password: await hashPassword(normalizedPassword),
-          name: "Vali Nemetz",
-          role: "owner",
-        },
-      });
-    }
 
     if (!user) {
       return NextResponse.json(
