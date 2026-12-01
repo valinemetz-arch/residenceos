@@ -12,7 +12,7 @@ import { getAccessibleBlobUrl } from "@/lib/blob-url";
 
 type Doc = { id: string; name: string; type: string; fileUrl: string; fileName: string; description: string | null; revisionDate: string; versionNumber: number; lenderCategory: string | null };
 type Item = { key: string; group: string; label: string; help: string; auto?: string; done: boolean; documents: string[] };
-type Budget = { id: string; category: string; description: string; budgetedAmount: number; actualAmount: number | null; status: string; vendor: string | null; securedAmount: number | null; lockedAt: string | null; trade: { name: string } | null };
+type Budget = { id: string; category: string; description: string; budgetedAmount: number; actualAmount: number | null; status: string; vendor: string | null; securedAmount: number | null; lockedAt: string | null; trade: { name: string } | null; bidsReceived?: number; lowBid?: number | null };
 type BidRow = {
   id: string; amount: number; updatedAt: string; trade: { name: string } | null;
   contractor: { companyName: string; contactName: string | null; email: string; phone: string | null; licenseNumber: string | null; licenseStatus: string | null; licenseClassifications: string | null; licenseExpiry: string | null; insuranceExpiry: string | null; insuranceDocument: string | null };
@@ -147,16 +147,23 @@ function BudgetTab({ d }: { d: Overview }) {
   if (!d.budget.items.length) return <Card><p className="text-sm text-[#8A8A8A]">The construction budget has not been posted yet.</p></Card>;
   return (
     <Card className="overflow-x-auto">
+      <div className="flex flex-wrap gap-6 mb-4 text-sm">
+        <p><span className="text-[#8A8A8A]">Current budget</span> <b className="text-lg text-[#1F2A30]">{money(t.current + t.approvedChangeOrders)}</b></p>
+        <p><span className="text-[#8A8A8A]">Secured by contract</span> <b className="text-[#2D5016]">{money(t.secured)}</b></p>
+        <p><span className="text-[#8A8A8A]">Approved change orders</span> <b>{money(t.approvedChangeOrders)}</b></p>
+        <p className="text-xs text-[#8A8A8A] self-center">Current budget = awarded price where secured, otherwise the budget/estimate. Updated live as bids, estimates and awards come in.</p>
+      </div>
       <table className="w-full text-sm">
-        <thead><tr className="text-left text-xs uppercase text-[#8A8A8A] border-b"><th className="py-2">Line item</th><th>Vendor / sub</th><th className="text-right">Budget</th><th className="text-right">Secured</th><th className="text-right">Actual</th><th className="pl-4">Status</th></tr></thead>
+        <thead><tr className="text-left text-xs uppercase text-[#8A8A8A] border-b"><th className="py-2">Line item</th><th>Vendor / sub</th><th className="text-right">Budget</th><th className="text-right">Bids (low)</th><th className="text-right">Secured</th><th className="text-right">Actual</th><th className="pl-4">Status</th></tr></thead>
         <tbody>
           {groups.map(([g, rows]) => (
             <Fragment key={g}>
-              <tr className="bg-[#F5F3EE]"><td colSpan={6} className="py-1.5 px-2 font-semibold text-[#2D5016]">{g}</td></tr>
+              <tr className="bg-[#F5F3EE]"><td colSpan={7} className="py-1.5 px-2 font-semibold text-[#2D5016]">{g}</td></tr>
               {rows.map((b) => (
                 <tr key={b.id} className="border-b border-[#F0EDE6]">
                   <td className="py-2 pr-2">{b.description}</td><td className="text-[#5A5A5A]">{b.vendor || "—"}</td>
                   <td className="text-right">{money(b.budgetedAmount)}</td>
+                  <td className="text-right text-[#5A5A5A]">{b.bidsReceived ? `${b.bidsReceived} · ${money(b.lowBid)}` : "—"}</td>
                   <td className="text-right">{b.securedAmount != null ? <span className="text-[#2D5016] font-semibold">{money(b.securedAmount)}</span> : "—"}</td>
                   <td className="text-right">{b.actualAmount != null ? money(b.actualAmount) : "—"}</td>
                   <td className="pl-4">{b.lockedAt ? <span className="text-xs px-2 py-0.5 rounded bg-[#2D5016]/10 text-[#2D5016]">Secured</span> : <span className="text-xs text-[#5A5A5A] capitalize">{b.status}</span>}</td>
@@ -165,7 +172,7 @@ function BudgetTab({ d }: { d: Overview }) {
             </Fragment>
           ))}
         </tbody>
-        <tfoot><tr className="font-semibold border-t-2"><td className="py-2">Total</td><td /><td className="text-right">{money(t.budgeted)}</td><td className="text-right">{money(t.secured)}</td><td className="text-right">{money(t.actual)}</td><td /></tr></tfoot>
+        <tfoot><tr className="font-semibold border-t-2"><td className="py-2">Total</td><td /><td className="text-right">{money(t.budgeted)}</td><td /><td className="text-right">{money(t.secured)}</td><td className="text-right">{money(t.actual)}</td><td /></tr></tfoot>
       </table>
       {d.changeOrders.length > 0 && (
         <div className="mt-6"><h3 className="font-semibold mb-2">Change orders</h3>

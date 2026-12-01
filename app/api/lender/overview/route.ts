@@ -71,6 +71,18 @@ export async function GET(req: NextRequest) {
     }),
   ]);
 
+  // Bids received (not yet awarded), matched to budget lines by trade
+  const pendingBids = await prisma.bid.findMany({ where: { status: "pending" }, select: { amount: true, tradeId: true, trade: { select: { name: true } } } });
+  const budgetWithBids = budgetItems.map((b) => {
+    const tName = b.trade?.name?.toLowerCase();
+    const matches = pendingBids.filter((x) => {
+      const n = x.trade?.name?.toLowerCase();
+      if (!n) return false;
+      return n === tName || b.description.toLowerCase().includes(n);
+    });
+    return { ...b, bidsReceived: matches.length, lowBid: matches.length ? Math.min(...matches.map((m) => m.amount)) : null };
+  });
+
   // Budget totals
   const totals = budgetItems.reduce(
     (t, b) => {
@@ -115,7 +127,7 @@ export async function GET(req: NextRequest) {
         timeline: project.timelineSteps.map((s) => ({ label: s.label, dateLabel: s.dateLabel })),
         contacts: project.contacts.map((c) => ({ name: c.name, role: c.role, phone: c.phone })),
       },
-      budget: { items: budgetItems, totals: { ...totals, approvedChangeOrders: approvedCO } },
+      budget: { items: budgetWithBids, totals: { ...totals, approvedChangeOrders: approvedCO } },
       awardedBids,
       changeOrders,
       documents: docs,
