@@ -37,6 +37,44 @@ function agentKeyOk(req: NextRequest) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
+// Who a signed-in user/contractor is, cached per server instance for a
+// minute. A single page can fire dozens of requests at once (every photo
+// thumbnail is an /api/files call); looking each one up in the database
+// exhausted its connections. Signature checks still run on every request;
+// only the role/existence lookup is cached, so deactivating a user takes
+// effect within CACHE_MS.
+const CACHE_MS = 60_000;
+const roleCache = new Map<string, { at: number; role: string | null }>();
+const contractorCache = new Map<string, { at: number; exists: boolean }>();
+const inflight = new Map<string, Promise<unknown>>();
+
+function once<T>(key: string, load: () => Promise<T>): Promise<T> {
+  const running = inflight.get(key) as Promise<T> | undefined;
+  if (running) return running;
+  const p = load().finally(() => inflight.delete(key));
+  inflight.set(key, p);
+  return p;
+}
+
+async function userRole(userId: string): Promise<string | null> {
+  const hit = roleCache.get(userId);
+  if (hit && Date.now() - hit.at < CACHE_MS) return hit.role;
+  const role = await once(`u:${userId}`, async () => {
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, isActive: true } });
+    return user?.isActive ? user.role : null;
+  });
+  roleCache.set(userId, { at: Date.now(), role });
+  return role;
+}
+
+async function contractorExists(id: string): Promise<boolean> {
+  const hit = contractorCache.get(id);
+  if (hit && Date.now() - hit.at < CACHE_MS) return hit.exists;
+  const exists = await once(`c:${id}`, async () => !!(await prisma.contractor.findUnique({ where: { id }, select: { id: true } })));
+  contractorCache.set(id, { at: Date.now(), exists });
+  return exists;
+}
+
 async function whoIs(req: NextRequest): Promise<Who> {
   if (agentKeyOk(req)) return { kind: "owner", id: null };
 
@@ -47,15 +85,13 @@ async function whoIs(req: NextRequest): Promise<Who> {
       const { payload } = await jwtVerify(userToken, OWNER_SECRET);
       const userId = payload.userId as string | undefined;
       if (userId) {
-        const user = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, isActive: true } });
-        if (user?.isActive) {
-          if (user.role === "owner" || user.role === "admin") return { kind: "owner", id: userId };
-          if (user.role === "lender") return { kind: "lender", id: userId };
-          return { kind: "viewer", id: userId };
-        }
+        const role = await userRole(userId);
+        if (role === "owner" || role === "admin") return { kind: "owner", id: userId };
+        if (role === "lender") return { kind: "lender", id: userId };
+        if (role) return { kind: "viewer", id: userId };
       }
-    } catch {
-      // fall through to the contractor cookie
+    } catch (e) {
+      if (!(e instanceof Error && /JWS|JWT|signature/i.test(e.name + e.message))) console.error("[proxy] user lookup failed", e);
     }
   }
 
@@ -64,12 +100,9 @@ async function whoIs(req: NextRequest): Promise<Who> {
     try {
       const { payload } = await jwtVerify(contractorToken, CONTRACTOR_SECRET);
       const id = payload.sub;
-      if (id) {
-        const c = await prisma.contractor.findUnique({ where: { id }, select: { id: true } });
-        if (c) return { kind: "contractor", id: c.id };
-      }
-    } catch {
-      // not signed in
+      if (id && (await contractorExists(id))) return { kind: "contractor", id };
+    } catch (e) {
+      if (!(e instanceof Error && /JWS|JWT|signature/i.test(e.name + e.message))) console.error("[proxy] contractor lookup failed", e);
     }
   }
   return { kind: "anon" };
