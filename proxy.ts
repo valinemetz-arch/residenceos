@@ -48,10 +48,15 @@ const roleCache = new Map<string, { at: number; role: string | null }>();
 const contractorCache = new Map<string, { at: number; exists: boolean }>();
 const inflight = new Map<string, Promise<unknown>>();
 
+// One shared lookup per key at a time, retried once on a database hiccup
+// (cold-start bursts can briefly exhaust connections).
 function once<T>(key: string, load: () => Promise<T>): Promise<T> {
   const running = inflight.get(key) as Promise<T> | undefined;
   if (running) return running;
-  const p = load().finally(() => inflight.delete(key));
+  const attempt = () => load();
+  const p = attempt()
+    .catch(() => new Promise((r) => setTimeout(r, 250)).then(attempt))
+    .finally(() => inflight.delete(key));
   inflight.set(key, p);
   return p;
 }
@@ -108,6 +113,27 @@ async function whoIs(req: NextRequest): Promise<Who> {
   return { kind: "anon" };
 }
 
+// Valid owner/user or contractor token signature, without a database lookup.
+async function hasValidSignature(req: NextRequest): Promise<boolean> {
+  if (agentKeyOk(req)) return true;
+  const auth = req.headers.get("authorization");
+  const userToken = auth?.startsWith("Bearer ") ? auth.slice(7) : req.cookies.get("owner_token")?.value;
+  if (userToken) {
+    try {
+      await jwtVerify(userToken, OWNER_SECRET);
+      return true;
+    } catch {}
+  }
+  const contractorToken = req.cookies.get("token")?.value;
+  if (contractorToken) {
+    try {
+      await jwtVerify(contractorToken, CONTRACTOR_SECRET);
+      return true;
+    } catch {}
+  }
+  return false;
+}
+
 const test = (path: string, patterns: RegExp[]) => patterns.some((re) => re.test(path));
 
 // Open to anyone (the handler does its own checks, if any).
@@ -159,6 +185,14 @@ async function guardApi(req: NextRequest) {
 
   if (method === "OPTIONS" || test(path, PUBLIC_ANY)) return NextResponse.next();
   if (isRead && test(path, PUBLIC_GET)) return NextResponse.next();
+
+  // Ordinary files (photos, plans, specs) only need a valid sign-in, checked
+  // by signature alone: a page of thumbnails fires dozens of these at once,
+  // and a database lookup per image is what overloaded the connections.
+  // Owner-only files still go through the full role check below.
+  if (isRead && path === "files" && !(req.nextUrl.searchParams.get("url") || "").includes(OWNER_ONLY_FILES)) {
+    return (await hasValidSignature(req)) ? NextResponse.next() : deny(401);
+  }
 
   const who = await whoIs(req);
   if (who.kind === "anon") return deny(401);
