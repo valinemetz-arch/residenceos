@@ -35,12 +35,17 @@ export async function verifyToken(token: string): Promise<{ userId: string } | n
   }
 }
 
+// The owner app sends its token as a Bearer header (authFetch) or, on plain
+// fetch() calls and page loads, as the httpOnly owner_token cookie set at
+// login. Accept either so handlers agree with proxy.ts on who is signed in.
 export function getTokenFromRequest(req: Request): string | null {
   const authHeader = req.headers.get("authorization");
-  if (!authHeader?.startsWith("Bearer ")) {
-    return null;
+  if (authHeader?.startsWith("Bearer ")) {
+    return authHeader.slice(7);
   }
-  return authHeader.slice(7);
+  const cookie = req.headers.get("cookie") || "";
+  const match = cookie.match(/(?:^|;\s*)owner_token=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : null;
 }
 
 // Role-based authorization
