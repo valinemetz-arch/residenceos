@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireAuth, checkAdminAccess } from "@/lib/auth";
+import { hasWriteAccess } from "@/lib/apiAuth";
 
 export async function GET(req: NextRequest) {
   try {
@@ -21,13 +21,8 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = await requireAuth(req);
-    if (!auth) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const isAdmin = await checkAdminAccess(auth.userId);
-    if (!isAdmin) {
+    // Owner/admin login or the agent API key.
+    if (!(await hasWriteAccess(req))) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 

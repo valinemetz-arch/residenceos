@@ -26,6 +26,7 @@ export async function GET(req: NextRequest) {
       include: {
         project: true,
         trade: true,
+        documents: { select: { id: true, name: true, fileUrl: true, fileName: true } },
         contractor: {
           select: {
             id: true, email: true, companyName: true, contactName: true, phone: true, address: true, website: true, logo: true,

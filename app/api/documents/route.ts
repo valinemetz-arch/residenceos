@@ -6,6 +6,7 @@ export const maxDuration = 300;
 import { prisma } from "@/lib/prisma";
 import { successResponse, errorResponse } from "@/lib/api";
 import { hasWriteAccess } from "@/lib/apiAuth";
+import { getContractorId } from "@/lib/contractorSession";
 
 // Files uploaded under this Blob prefix are owner-only (bids, contracts,
 // permits, due diligence). Only owner/admin logins or the agent API key see
@@ -59,8 +60,29 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Only owner/admin (or the agent key) may tag a document for the lender portal.
-    const lenderCategory = body.lenderCategory && (await hasWriteAccess(req)) ? String(body.lenderCategory) : null;
+    // Only owner/admin (or the agent key) may tag a document for the lender
+    // portal or publish it to every contractor. A contractor (proxy.ts lets
+    // them through for portal uploads) may only file documents under their
+    // own account and their own bids.
+    const isOwner = await hasWriteAccess(req);
+    const lenderCategory = body.lenderCategory && isOwner ? String(body.lenderCategory) : null;
+    if (!isOwner) {
+      const contractorId = await getContractorId(req);
+      if (!contractorId) {
+        return NextResponse.json(errorResponse("Sign in required"), { status: 401 });
+      }
+      if (body.bidId) {
+        const bid = await prisma.bid.findUnique({ where: { id: String(body.bidId) }, select: { contractorId: true } });
+        if (bid?.contractorId !== contractorId) {
+          return NextResponse.json(errorResponse("Not your bid"), { status: 403 });
+        }
+      }
+      body.contractorId = contractorId;
+      body.visibleToAll = false;
+      body.contractId = null;
+      body.changeOrderId = null;
+      body.budgetItemId = null;
+    }
 
     const document = await prisma.document.create({
       data: {
@@ -110,5 +132,21 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(errorResponse("Failed to create document"), {
       status: 500,
     });
+  }
+}
+
+// DELETE /api/documents?id=... - remove a document record (owner/admin or
+// the agent key). The stored file stays in Blob storage.
+export async function DELETE(req: NextRequest) {
+  if (!(await hasWriteAccess(req))) {
+    return NextResponse.json(errorResponse("Not allowed"), { status: 403 });
+  }
+  const id = new URL(req.url).searchParams.get("id");
+  if (!id) return NextResponse.json(errorResponse("id is required"), { status: 400 });
+  try {
+    await prisma.document.delete({ where: { id } });
+    return NextResponse.json(successResponse(null, "Document deleted"));
+  } catch {
+    return NextResponse.json(errorResponse("Document not found"), { status: 404 });
   }
 }

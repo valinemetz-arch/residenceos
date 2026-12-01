@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Loader2, Layers, Paperclip, Maximize2, X } from "lucide-react";
 import { toast } from "@/lib/toast";
+import { getAccessibleBlobUrl } from "@/lib/blob-url";
 
 interface Trade {
   id: string;
@@ -214,7 +215,7 @@ export default function ProjectScope({ projectId }: ProjectScopeProps) {
                         }}
                       >
                         <img
-                          src={page.imageUrl}
+                          src={getAccessibleBlobUrl(page.imageUrl)}
                           alt={`${planSet.name} - page ${page.pageNumber}`}
                           className="w-full bg-white object-contain"
                         />
@@ -276,7 +277,7 @@ export default function ProjectScope({ projectId }: ProjectScopeProps) {
                         {asset.documents.map((doc) => (
                           <a
                             key={doc.id}
-                            href={doc.fileUrl}
+                            href={getAccessibleBlobUrl(doc.fileUrl)}
                             target="_blank"
                             rel="noopener noreferrer"
                             style={{ display: "flex", alignItems: "center", gap: 4 }}
@@ -388,7 +389,7 @@ export default function ProjectScope({ projectId }: ProjectScopeProps) {
             <X className="h-8 w-8" />
           </button>
           <img
-            src={zoomedPage.imageUrl}
+            src={getAccessibleBlobUrl(zoomedPage.imageUrl)}
             alt={`Page ${zoomedPage.pageNumber}`}
             className="max-h-full max-w-full object-contain"
             onClick={(e) => e.stopPropagation()}

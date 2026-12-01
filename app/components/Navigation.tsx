@@ -77,9 +77,10 @@ export function Navigation() {
           <div className="flex items-center space-x-4">
             <ThemeToggle />
             <button
-              onClick={() => {
+              onClick={async () => {
                 localStorage.removeItem("token");
                 localStorage.removeItem("user");
+                await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
                 window.location.href = "/";
               }}
               className="text-sm px-5 py-2 rounded-lg hover:bg-[#F5F3F0] dark:hover:bg-[#1F1F1F] transition-colors font-medium text-[#2D5016] dark:text-[#C9A876] letter-spacing-wide"

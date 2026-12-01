@@ -56,7 +56,7 @@ export default function LenderPortal() {
   }, [router]);
   useEffect(() => { load(); }, [load]);
 
-  const signOut = () => { localStorage.removeItem("token"); localStorage.removeItem("user"); router.replace("/lender"); };
+  const signOut = async () => { localStorage.removeItem("token"); localStorage.removeItem("user"); await fetch("/api/auth/logout", { method: "POST" }).catch(() => {}); router.replace("/lender"); };
 
   if (error) return <div className="p-10 text-[#8B3A3A]">{error}</div>;
   if (!data) return <div className="min-h-screen flex items-center justify-center text-[#5A5A5A]"><Loader2 className="animate-spin mr-2" /> Loading lender portal…</div>;

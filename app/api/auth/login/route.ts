@@ -81,13 +81,23 @@ export async function POST(req: NextRequest) {
     const token = await createToken(user.id);
     prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } }).catch(() => {});
 
-    return NextResponse.json(
+    const response = NextResponse.json(
       successResponse({
         token,
         user: { id: user.id, email: user.email, name: user.name, role: user.role },
       }),
       { status: 200 }
     );
+    // Same token as a cookie, so proxy.ts can recognize the owner on page
+    // loads and on plain fetch() calls that don't add the Bearer header.
+    response.cookies.set("owner_token", token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 7,
+    });
+    return response;
   } catch (error) {
     return NextResponse.json(
       errorResponse("Login failed"),

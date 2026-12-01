@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Trash2, Loader2, Download, FileText, Zap } from "lucide-react";
 import { toast } from "@/lib/toast";
+import { getAccessibleBlobUrl } from "@/lib/blob-url";
 import { formatFileSize } from "@/lib/utils";
 
 interface Document {
@@ -136,7 +137,7 @@ export function DocumentList({ documents, onDelete, onAmountParsed }: DocumentLi
               </button>
             )}
             <a
-              href={doc.fileUrl}
+              href={getAccessibleBlobUrl(doc.fileUrl)}
               download
               className="rounded p-2 hover:bg-brand-cream dark:hover:bg-brand-charcoal"
             >

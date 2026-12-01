@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { jwtVerify } from "jose";
+import { effectiveTradeIds } from "@/lib/contractorTrades";
 
 const JWT_SECRET = new TextEncoder().encode(
   process.env.JWT_SECRET || "your-secret-key-change-in-production"
@@ -56,11 +57,8 @@ export async function GET(
 
     let tradeIds = requestedTradeIds;
     if (!tradeIds || tradeIds.length === 0) {
-      const contractorTrades = await prisma.contractorTrade.findMany({
-        where: { contractorId },
-        select: { tradeId: true },
-      });
-      tradeIds = contractorTrades.map((ct) => ct.tradeId);
+      // Own trades, or every trade for a general contractor.
+      tradeIds = (await effectiveTradeIds(contractorId)).tradeIds;
     }
 
     if (tradeIds.length === 0) {
@@ -98,7 +96,9 @@ export async function GET(
       // Rendered floor-plan pages, so contractors can see exactly where
       // their scope is located before bidding.
       prisma.planSet.findMany({
-        where: { projectId, status: "ready" },
+        // Fully rendered sets: "extracting" just means AI takeoff is still
+        // running, which doesn't affect viewing the sheets.
+        where: { projectId, status: { in: ["extracting", "ready"] } },
         select: {
           id: true,
           name: true,

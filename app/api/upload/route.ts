@@ -79,8 +79,10 @@ export async function POST(request: NextRequest) {
       sanitizePathSegment(file.name),
     ].join("/");
 
+    // The Blob store is private: a public put() fails outright. Pages show
+    // these files through /api/files (see lib/blob-url.ts).
     const blob = await put(pathname, file, {
-      access: "public",
+      access: "private",
       addRandomSuffix: true,
       contentType: file.type || undefined,
     });

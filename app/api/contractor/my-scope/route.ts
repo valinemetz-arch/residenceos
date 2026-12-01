@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getContractorId } from "@/lib/contractorSession";
+import { effectiveTradeIds } from "@/lib/contractorTrades";
 
 // Everything a subcontractor needs for their trade(s), and nothing else:
 // selections/specs, confirmed takeoff quantities, plans & spec documents,
@@ -29,9 +30,11 @@ export async function GET(req: NextRequest) {
   const contractorId = await getContractorId(req);
   if (!contractorId) return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
 
-  const myTrades = await prisma.contractorTrade.findMany({ where: { contractorId }, include: { trade: true } });
-  const tradeIds = myTrades.map((t) => t.tradeId);
-  const tradeNames = myTrades.map((t) => t.trade.name);
+  // A general contractor sees every trade's scope (see lib/contractorTrades.ts).
+  const { tradeIds, myTrades, isGeneralContractor } = await effectiveTradeIds(contractorId);
+  const tradeNames = isGeneralContractor
+    ? (await prisma.trade.findMany({ select: { name: true } })).map((t) => t.name)
+    : myTrades.map((t) => t.name);
   const grants = tradeIds.length ? await prisma.tradeResourceAccess.findMany({ where: { tradeId: { in: tradeIds } } }) : [];
   const granted = (type: string) => grants.filter((g) => g.resourceType === type).map((g) => g.resourceId);
 
@@ -68,7 +71,8 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     success: true,
     data: {
-      trades: myTrades.map((t) => ({ id: t.tradeId, name: t.trade.name })),
+      trades: myTrades.map((t) => ({ id: t.id, name: t.name })),
+      isGeneralContractor,
       house,
       assets,
       takeoff,

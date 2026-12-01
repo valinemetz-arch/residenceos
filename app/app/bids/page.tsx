@@ -20,6 +20,7 @@ interface Bid {
     logo: string | null; licenseNumber: string | null; insuranceDocument: string | null; licenseDocument: string | null; licenseStatus: string | null; licenseExpiry: string | null; insuranceExpiry: string | null;
   };
   contract: { id: string; status: string; sentAt: string; signedAt: string | null } | null;
+  documents?: { id: string; name: string; fileUrl: string; fileName: string }[];
 }
 
 const money = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD" });
@@ -126,6 +127,13 @@ export default function BidsPage() {
                         {b.includesInstallation === false && <em>Materials only. </em>}
                         {b.installEstimate && <span>Duration: {b.installEstimate}. </span>}
                         {b.notes}
+                      </p>
+                    )}
+                    {b.documents && b.documents.length > 0 && (
+                      <p style={{ fontSize: 13, margin: "6px 0 0", display: "flex", gap: 10, flexWrap: "wrap" }}>
+                        {b.documents.map((d) => (
+                          <a key={d.id} href={getAccessibleBlobUrl(d.fileUrl)} target="_blank" rel="noreferrer">View bid document: {d.name}</a>
+                        ))}
                       </p>
                     )}
                     {b.contract && (

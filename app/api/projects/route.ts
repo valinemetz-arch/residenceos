@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { successResponse, errorResponse } from "@/lib/api";
+import { hasWriteAccess } from "@/lib/apiAuth";
+import { effectiveTradeIds } from "@/lib/contractorTrades";
 
 export async function GET(req: NextRequest) {
   try {
@@ -11,25 +13,19 @@ export async function GET(req: NextRequest) {
 
     // If contractorId is provided, filter by matching trades
     if (contractorId) {
-      // Get contractor's trades
-      const contractorTrades = await prisma.contractorTrade.findMany({
-        where: { contractorId },
-        select: { tradeId: true }
-      });
-
-      const tradeIds = contractorTrades.map((ct: any) => ct.tradeId);
+      const { tradeIds, isGeneralContractor } = await effectiveTradeIds(contractorId);
 
       if (tradeIds.length === 0) {
         // Contractor has no trades, return empty list
         return NextResponse.json(successResponse([]));
       }
 
-      // Get projects that have any of the contractor's trades
-      where.trades = {
-        some: {
-          tradeId: { in: tradeIds }
-        }
-      };
+      // A general contractor sees every active project. Others see projects
+      // tagged with one of their trades, or projects not tagged to any
+      // trade yet (open to all trades).
+      if (!isGeneralContractor) {
+        where.OR = [{ trades: { some: { tradeId: { in: tradeIds } } } }, { trades: { none: {} } }];
+      }
     }
 
     const projects = await prisma.project.findMany({
@@ -42,7 +38,9 @@ export async function GET(req: NextRequest) {
       orderBy: { createdAt: "desc" },
     });
 
-    return NextResponse.json(successResponse(projects));
+    // The project budget is the owner's number - never shown to contractors.
+    const data = (await hasWriteAccess(req)) ? projects : projects.map((p) => ({ ...p, budget: null }));
+    return NextResponse.json(successResponse(data));
   } catch (error) {
     console.error(error);
     return NextResponse.json(

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Loader2, Paperclip, LayoutGrid, Wrench, Maximize2, X, Download } from "lucide-react";
 import { toast } from "@/lib/toast";
+import { getAccessibleBlobUrl } from "@/lib/blob-url";
 
 interface NamedRef {
   id: string;
@@ -75,7 +76,8 @@ type Mode = "trade" | "space";
 // multi-page set, appends a #page= fragment so Chrome/most PDF viewers jump
 // straight to the right sheet instead of the first page.
 function openReference(fileUrl: string, pageNumber?: number) {
-  const url = pageNumber ? `${fileUrl}#page=${pageNumber}` : fileUrl;
+  const base = getAccessibleBlobUrl(fileUrl);
+  const url = pageNumber ? `${base}#page=${pageNumber}` : base;
   window.open(url, "_blank", "noopener,noreferrer");
 }
 
@@ -304,7 +306,7 @@ export function ReferenceExplorer({ trades }: ReferenceExplorerProps) {
                               cursor: "pointer",
                             }}
                           >
-                            <img src={page.imageUrl} alt={`Page ${page.pageNumber}`} className="w-full bg-white object-contain" />
+                            <img src={getAccessibleBlobUrl(page.imageUrl)} alt={`Page ${page.pageNumber}`} className="w-full bg-white object-contain" />
                             <div className="absolute inset-0 hidden items-center justify-center bg-black/40 group-hover:flex">
                               <Maximize2 className="h-6 w-6 text-white" />
                             </div>
@@ -392,7 +394,7 @@ export function ReferenceExplorer({ trades }: ReferenceExplorerProps) {
                     }}
                   >
                     <img
-                      src={page.imageUrl}
+                      src={getAccessibleBlobUrl(page.imageUrl)}
                       alt={page.suggestedNote || `${page.document.name} - page ${page.pageNumber}`}
                       className="w-full bg-white object-contain"
                     />
@@ -446,7 +448,7 @@ export function ReferenceExplorer({ trades }: ReferenceExplorerProps) {
             onClick={(e) => e.stopPropagation()}
           >
             <img
-              src={zoomedPage.imageUrl}
+              src={getAccessibleBlobUrl(zoomedPage.imageUrl)}
               alt={zoomedPage.suggestedNote || `Page ${zoomedPage.pageNumber}`}
               className="max-h-full max-w-full object-contain"
             />
@@ -473,7 +475,7 @@ export function ReferenceExplorer({ trades }: ReferenceExplorerProps) {
             <X className="h-8 w-8" />
           </button>
           <img
-            src={zoomedPlanPage.imageUrl}
+            src={getAccessibleBlobUrl(zoomedPlanPage.imageUrl)}
             alt={`Page ${zoomedPlanPage.pageNumber}`}
             className="max-h-full max-w-full object-contain"
             onClick={(e) => e.stopPropagation()}
@@ -516,7 +518,7 @@ function AssetTable({ assets, showSpace }: { assets: RefAsset[]; showSpace: bool
                     {asset.documents.map((doc) => (
                       <a
                         key={doc.id}
-                        href={doc.fileUrl}
+                        href={getAccessibleBlobUrl(doc.fileUrl)}
                         target="_blank"
                         rel="noopener noreferrer"
                         style={{ display: "flex", alignItems: "center", gap: 4 }}

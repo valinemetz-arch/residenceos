@@ -6,11 +6,9 @@ export async function POST(req: NextRequest) {
     message: "Logged out successfully",
   });
 
-  // Clear token cookie
-  response.cookies.set("token", "", {
-    httpOnly: true,
-    maxAge: 0,
-  });
+  // Clear the contractor and owner session cookies
+  response.cookies.set("token", "", { httpOnly: true, maxAge: 0, path: "/" });
+  response.cookies.set("owner_token", "", { httpOnly: true, maxAge: 0, path: "/" });
 
   return response;
 }

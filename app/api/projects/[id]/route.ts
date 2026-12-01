@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { successResponse, errorResponse } from "@/lib/api";
+import { hasWriteAccess } from "@/lib/apiAuth";
 
 export async function GET(
   req: NextRequest,
@@ -26,9 +27,11 @@ export async function GET(
       );
     }
 
+    // The project budget is the owner's number - never shown to contractors.
+    const data = (await hasWriteAccess(req)) ? project : { ...project, budget: null };
     return NextResponse.json({
       success: true,
-      data: project,
+      data,
     });
   } catch (error) {
     console.error(error);

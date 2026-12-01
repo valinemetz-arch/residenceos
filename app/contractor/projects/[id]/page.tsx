@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { upload } from "@vercel/blob/client";
 import { Loader2, Download, FileText } from "lucide-react";
 import { toast } from "@/lib/toast";
+import { getAccessibleBlobUrl } from "@/lib/blob-url";
 import ProjectMessaging from "@/app/components/ProjectMessaging";
 import ProjectScope from "@/app/components/contractor/ProjectScope";
 import { PortalShell } from "@/app/components/portal/PortalShell";
@@ -15,18 +17,19 @@ interface Project {
   name: string;
   address: string;
   description: string;
-  budget: number;
 }
 
+// Plans, specs and other bid documents this contractor may see
+// (from /api/contractor/my-scope - every trade's for a general contractor).
 interface Document {
   id: string;
   name: string;
   type: string;
   fileUrl: string;
-  fileName: string;
-  versionNumber: number;
-  revisionDate: string;
 }
+
+const GC_TRADE = "General Contractor";
+const MAX_BID_FILE = 50 * 1024 * 1024;
 
 interface BidData {
   amount: string;
@@ -47,6 +50,7 @@ export default function ProjectDetails() {
   const [submittingBid, setSubmittingBid] = useState(false);
   const [myTrades, setMyTrades] = useState<{ id: string; name: string }[]>([]);
   const [bidTradeId, setBidTradeId] = useState("");
+  const [bidFile, setBidFile] = useState<File | null>(null);
   const [bidData, setBidData] = useState<BidData>({
     amount: "",
     notes: "",
@@ -66,11 +70,11 @@ export default function ProjectDetails() {
       const data = await response.json();
       setProject(data.data);
 
-      // Load project documents
-      const docsResponse = await fetch(`/api/documents?projectId=${projectId}`);
-      if (docsResponse.ok) {
-        const docsData = await docsResponse.json();
-        setDocuments(docsData.data || []);
+      // Plans, specs and other documents for this contractor's scope
+      const scopeResponse = await fetch("/api/contractor/my-scope");
+      if (scopeResponse.ok) {
+        const scope = (await scopeResponse.json()).data || {};
+        setDocuments([...(scope.plans || []), ...(scope.specs || []), ...(scope.otherDocs || [])]);
       }
     } catch (error) {
       toast.error("Error", "Failed to load project");
@@ -109,6 +113,10 @@ export default function ProjectDetails() {
       toast.error("Error", "Choose which trade this bid is for");
       return;
     }
+    if (bidFile && bidFile.size > MAX_BID_FILE) {
+      toast.error("Error", "Bid file is larger than 50 MB");
+      return;
+    }
 
     try {
       setSubmittingBid(true);
@@ -125,13 +133,43 @@ export default function ProjectDetails() {
         }),
       });
 
+      const data = await response.json();
       if (!response.ok) {
-        const data = await response.json();
         throw new Error(data.message || "Failed to submit bid");
+      }
+
+      // Attach the bid PDF (owner-only storage: other contractors never see it).
+      if (bidFile && data.data?.id) {
+        try {
+          const safeName = bidFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+          const blob = await upload(`uploads/document/owner/bids/${data.data.id}/${safeName}`, bidFile, {
+            access: "private",
+            handleUploadUrl: "/api/upload/client",
+            contentType: bidFile.type || undefined,
+          });
+          const docRes = await fetch("/api/documents", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name: `Bid – ${contractor.companyName} – ${bidFile.name}`,
+              type: "other",
+              fileUrl: blob.url,
+              fileName: bidFile.name,
+              fileSize: bidFile.size,
+              fileType: bidFile.type || null,
+              bidId: data.data.id,
+              tradeId: bidTradeId,
+            }),
+          });
+          if (!docRes.ok) throw new Error();
+        } catch {
+          toast.error("Bid saved, file not attached", "Your bid was submitted, but the file upload failed. Send it through Messages.");
+        }
       }
 
       toast.success("Success", "Bid submitted successfully");
       setBidData({ amount: "", notes: "", includesInstallation: true, installEstimate: "" });
+      setBidFile(null);
       loadProjectData();
     } catch (error) {
       toast.error("Error", error instanceof Error ? error.message : "Failed to submit bid");
@@ -141,11 +179,9 @@ export default function ProjectDetails() {
   };
 
   const handleDownload = (doc: Document) => {
-    const link = document.createElement("a");
-    link.href = doc.fileUrl;
-    link.download = doc.fileName;
-    link.click();
+    window.open(getAccessibleBlobUrl(doc.fileUrl), "_blank", "noopener");
   };
+  const isGC = myTrades.some((t) => t.name === GC_TRADE);
 
   if (authLoading || !contractor) {
     return (
@@ -179,13 +215,7 @@ export default function ProjectDetails() {
       <p className="card-meta" style={{ marginTop: -16, marginBottom: 26 }}>{project.address}</p>
 
       {/* Project Overview */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12, marginBottom: 26 }}>
-        <div className="card">
-          <div className="card-kicker">Budget</div>
-          <div style={{ fontFamily: "var(--font-heading)", fontSize: 24, marginTop: 6 }}>
-            ${project.budget?.toLocaleString()}
-          </div>
-        </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12, marginBottom: 26 }}>
         <div className="card">
           <div className="card-kicker">Documents</div>
           <div style={{ fontFamily: "var(--font-heading)", fontSize: 24, marginTop: 6 }}>
@@ -195,7 +225,13 @@ export default function ProjectDetails() {
         <div className="card">
           <div className="card-kicker">Project Type</div>
           <div style={{ fontFamily: "var(--font-heading)", fontSize: 24, marginTop: 6 }}>
-            Renovation
+            New construction
+          </div>
+        </div>
+        <div className="card">
+          <div className="card-kicker">Bidding as</div>
+          <div style={{ fontFamily: "var(--font-heading)", fontSize: 18, marginTop: 6 }}>
+            {isGC ? "General Contractor – whole project" : myTrades.map((t) => t.name).join(", ") || "—"}
           </div>
         </div>
       </div>
@@ -233,9 +269,7 @@ export default function ProjectDetails() {
               >
                 <div>
                   <div style={{ fontWeight: 600 }}>{doc.name}</div>
-                  <div className="card-meta">
-                    v{doc.versionNumber} • {new Date(doc.revisionDate).toLocaleDateString()}
-                  </div>
+                  <div className="card-meta">{doc.type === "plan" ? "Plans" : "Specification / reference"}</div>
                 </div>
                 <button onClick={() => handleDownload(doc)} className="btn btn-secondary">
                   <Download size={14} strokeWidth={1.8} />
@@ -264,11 +298,13 @@ export default function ProjectDetails() {
             <select value={bidTradeId} onChange={(e) => setBidTradeId(e.target.value)} style={{ width: "100%" }} required>
               <option value="">Select the trade you&apos;re bidding</option>
               {myTrades.map((t) => (
-                <option key={t.id} value={t.id}>{t.name}</option>
+                <option key={t.id} value={t.id}>{t.name === GC_TRADE ? "General Contractor – whole project" : t.name}</option>
               ))}
             </select>
             <p className="card-meta" style={{ marginTop: 4 }}>
-              Bidding more than one trade? Submit a separate bid for each. Add trades on your Profile page.
+              {isGC
+                ? "As the general contractor, choose General Contractor to bid the whole project. Attach your full estimate below."
+                : "Bidding more than one trade? Submit a separate bid for each. Add trades on your Profile page."}
             </p>
           </div>
           <div>
@@ -325,6 +361,19 @@ export default function ProjectDetails() {
               placeholder="e.g., 2 days, 16-20 hrs"
               style={{ width: "100%" }}
             />
+          </div>
+
+          <div>
+            <label style={{ display: "block", fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
+              Bid / Estimate File (Optional, PDF preferred)
+            </label>
+            <input
+              type="file"
+              accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+              onChange={(e) => setBidFile(e.target.files?.[0] || null)}
+              style={{ width: "100%" }}
+            />
+            <p className="card-meta" style={{ marginTop: 4 }}>Only the owner sees this file.</p>
           </div>
 
           <button type="submit" disabled={submittingBid} className="btn btn-primary" style={{ justifyContent: "center" }}>

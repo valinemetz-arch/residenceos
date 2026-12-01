@@ -73,6 +73,19 @@ export async function renderPdfToPngPages(
   scale = 2,
   maxDimension = 3000
 ): Promise<RenderedPage[]> {
+  return (await renderPdfPageRange(pdfBuffer, 1, Infinity, scale, maxDimension)).pages;
+}
+
+// Renders pages fromPage..toPage (1-based, inclusive, clamped to the PDF's
+// page count). Lets a large plan set be rendered a few sheets per request
+// (see /api/plan-sets/[id]/render) instead of all at once.
+export async function renderPdfPageRange(
+  pdfBuffer: Buffer,
+  fromPage: number,
+  toPage: number,
+  scale = 2,
+  maxDimension = 3000
+): Promise<{ numPages: number; pages: RenderedPage[] }> {
   // pdfjs-dist rejects Node's Buffer even though it's a Uint8Array subclass;
   // convert explicitly to a plain Uint8Array.
   const pdf = await pdfjs.getDocument({
@@ -81,8 +94,9 @@ export async function renderPdfToPngPages(
   }).promise;
 
   const pages: RenderedPage[] = [];
+  const last = Math.min(toPage, pdf.numPages);
 
-  for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+  for (let pageNumber = Math.max(1, fromPage); pageNumber <= last; pageNumber++) {
     const page = await pdf.getPage(pageNumber);
     const baseViewport = page.getViewport({ scale: 1 });
     const longSide = Math.max(baseViewport.width, baseViewport.height);
@@ -105,7 +119,10 @@ export async function renderPdfToPngPages(
       width,
       height,
     });
+    page.cleanup();
   }
 
-  return pages;
+  const numPages = pdf.numPages;
+  await pdf.destroy();
+  return { numPages, pages };
 }
