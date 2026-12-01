@@ -94,7 +94,7 @@ export default function ContractorPhotosPage() {
             >
               {spaceName}
             </div>
-            <PhotoPlateGrid photos={photos.map((p) => ({ id: p.id, url: p.url, caption: p.caption }))} />
+            <PhotoPlateGrid canDelete={false} photos={photos.map((p) => ({ id: p.id, url: p.url, caption: p.caption }))} />
           </div>
         ))
       )}

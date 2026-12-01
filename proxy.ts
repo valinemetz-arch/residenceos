@@ -102,17 +102,19 @@ const OWNER_ONLY_GET = [
   /^admin\//,
 ];
 
-// Writes a signed-in contractor may make (handlers scope them to the contractor).
-const CONTRACTOR_WRITES = [
+// Writes a signed-in contractor may make (handlers scope them to the
+// contractor). Method-specific: e.g. a contractor may upload a photo (POST)
+// but never delete or edit one.
+const CONTRACTOR_POSTS = [
   /^bids$/,
-  /^contractor\/(profile|trades|track-access|extract-info|enrich)$/,
-  /^contractor\/tasks\/[^/]+$/,
+  /^contractor\/(trades|track-access|extract-info|enrich)$/,
   /^documents$/,
   /^photos$/,
   /^upload$/,
   /^upload\/client$/,
   /^messages$/,
 ];
+const CONTRACTOR_PUTS = [/^contractor\/profile$/, /^contractor\/tasks\/[^/]+$/];
 
 const deny = (status: 401 | 403) =>
   NextResponse.json({ success: false, message: status === 401 ? "Sign in required" : "Not allowed" }, { status });
@@ -155,7 +157,10 @@ async function guardApi(req: NextRequest) {
   }
 
   // Writes
-  if (who.kind === "contractor" && test(path, CONTRACTOR_WRITES)) return NextResponse.next();
+  if (who.kind === "contractor") {
+    if (method === "POST" && test(path, CONTRACTOR_POSTS)) return NextResponse.next();
+    if (method === "PUT" && test(path, CONTRACTOR_PUTS)) return NextResponse.next();
+  }
   return deny(403);
 }
 

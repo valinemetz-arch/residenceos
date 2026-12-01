@@ -69,29 +69,69 @@ export async function POST(request: NextRequest) {
   }
 }
 
+// DELETE /api/photos?id=...            - one photo
+// DELETE /api/photos  { ids: [...] }     - several at once (owner only; proxy.ts)
 export async function DELETE(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
-    const photoId = searchParams.get("id");
+    let ids: string[] = [];
+    const single = searchParams.get("id");
+    if (single) ids = [single];
+    else {
+      const body = await request.json().catch(() => ({}));
+      if (Array.isArray(body.ids)) ids = body.ids.filter((x: unknown): x is string => typeof x === "string");
+    }
 
-    if (!photoId) {
+    if (ids.length === 0) {
       return NextResponse.json<ApiResponse<unknown>>(
-        { success: false, error: "Photo ID required" },
+        { success: false, error: "Photo ID(s) required" },
+        { status: 400 }
+      );
+    }
+    if (ids.length > 500) {
+      return NextResponse.json<ApiResponse<unknown>>(
+        { success: false, error: "Delete at most 500 photos at a time" },
         { status: 400 }
       );
     }
 
-    await prisma.photo.delete({
-      where: { id: photoId },
-    });
+    const result = await prisma.photo.deleteMany({ where: { id: { in: ids } } });
 
-    return NextResponse.json<ApiResponse<unknown>>(
-      { success: true }
-    );
+    return NextResponse.json<ApiResponse<{ deleted: number }>>({
+      success: true,
+      data: { deleted: result.count },
+    });
   } catch (error) {
     console.error("Photo deletion error:", error);
     return NextResponse.json<ApiResponse<unknown>>(
-      { success: false, error: "Failed to delete photo" },
+      { success: false, error: "Failed to delete photo(s)" },
+      { status: 500 }
+    );
+  }
+}
+
+// PATCH /api/photos { ids: [...], spaceId: "..." | null } - move photos to a
+// room (or to Unassigned). Owner only (proxy.ts).
+export async function PATCH(request: NextRequest) {
+  try {
+    const body = await request.json().catch(() => ({}));
+    const ids: string[] = Array.isArray(body.ids) ? body.ids.filter((x: unknown): x is string => typeof x === "string") : [];
+    if (ids.length === 0 || !("spaceId" in body)) {
+      return NextResponse.json<ApiResponse<unknown>>(
+        { success: false, error: "ids and spaceId are required" },
+        { status: 400 }
+      );
+    }
+    const spaceId = body.spaceId ? String(body.spaceId) : null;
+    if (spaceId && !(await prisma.space.findUnique({ where: { id: spaceId }, select: { id: true } }))) {
+      return NextResponse.json<ApiResponse<unknown>>({ success: false, error: "Room not found" }, { status: 404 });
+    }
+    const result = await prisma.photo.updateMany({ where: { id: { in: ids } }, data: { spaceId } });
+    return NextResponse.json<ApiResponse<{ updated: number }>>({ success: true, data: { updated: result.count } });
+  } catch (error) {
+    console.error("Photo move error:", error);
+    return NextResponse.json<ApiResponse<unknown>>(
+      { success: false, error: "Failed to move photo(s)" },
       { status: 500 }
     );
   }
