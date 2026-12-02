@@ -1,4 +1,7 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
+import { runBidReview } from "@/lib/bidReview";
+
+export const maxDuration = 300;
 import { randomBytes } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { hashPassword } from "@/lib/auth";
@@ -49,5 +52,6 @@ export async function POST(req: NextRequest) {
   if (Array.isArray(b.documentIds) && b.documentIds.length) {
     await prisma.document.updateMany({ where: { id: { in: b.documentIds } }, data: { bidId: bid.id } });
   }
+  after(async () => { await runBidReview(bid.id).catch((e) => console.error("bid review", e)); });
   return NextResponse.json({ success: true, data: { bidId: bid.id, contractorId: contractor.id, trade: trade.name } }, { status: 201 });
 }

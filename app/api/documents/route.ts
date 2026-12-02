@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse, after } from "next/server";
 import { looksLikeProductSpec, processSpecForWarranties } from "@/lib/warrantyIntake";
+import { runBidReview } from "@/lib/bidReview";
 
 // Spec-sheet uploads trigger a background warranty pull (web research + PDF save).
 export const maxDuration = 300;
@@ -123,6 +124,12 @@ export async function POST(req: NextRequest) {
         visibleToAll: !!body.visibleToAll,
       },
     });
+
+    // A bid document attached? Re-check the bid against the spec.
+    if (document.bidId && /pdf/i.test(document.fileType || document.fileName || "")) {
+      const bidId = document.bidId;
+      after(async () => { await runBidReview(bidId).catch((e) => console.error("bid review", e)); });
+    }
 
     // Product spec / manual? Pull its manufacturer warranty onto the Warranties page.
     if (looksLikeProductSpec(document) && !document.lenderCategory && !document.fileUrl.includes("/uploads/document/owner/")) {

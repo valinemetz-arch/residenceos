@@ -5,6 +5,7 @@ import { Loader2, Award, ShieldCheck, ShieldAlert, Globe, FileSignature } from "
 import { authFetch } from "@/lib/authFetch";
 import { toast } from "@/lib/toast";
 import { getAccessibleBlobUrl } from "@/lib/blob-url";
+import BidReviewPanel, { type BidReviewData } from "@/components/BidReviewPanel";
 
 interface Bid {
   id: string;
@@ -21,6 +22,7 @@ interface Bid {
   };
   contract: { id: string; status: string; sentAt: string; signedAt: string | null } | null;
   documents?: { id: string; name: string; fileUrl: string; fileName: string }[];
+  reviews?: BidReviewData[];
 }
 
 const money = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD" });
@@ -80,7 +82,7 @@ export default function BidsPage() {
       <div style={{ marginBottom: 24 }}>
         <h1>Bids</h1>
         <p className="card-meta" style={{ marginTop: 8 }}>
-          Bids by trade, lowest first. Awarding a bid sends the subcontract for signature and locks the price in the budget.
+          Bids by trade, lowest first. Every bid is checked automatically against the trade's bid spec, addenda, budget and the other bids – red flags and a draft clarification email appear under each bid. Awarding a bid sends the subcontract for signature and locks the price in the budget.
         </p>
       </div>
       {byTrade.length === 0 && <p className="card-meta">No bids yet. You&apos;ll get an email each time a sub submits one.</p>}
@@ -136,6 +138,7 @@ export default function BidsPage() {
                         ))}
                       </p>
                     )}
+                    <BidReviewPanel bidId={b.id} contractorEmail={b.contractor.email} initial={b.reviews?.[0] ?? null} />
                     {b.contract && (
                       <p style={{ fontSize: 13, margin: "6px 0 0", display: "flex", gap: 6, alignItems: "center" }}>
                         <FileSignature size={14} /> Subcontract {b.contract.status === "completed" ? "fully signed" : b.contract.status === "signed" ? "signed by sub" : "sent for signature"} {new Date(b.contract.sentAt).toLocaleDateString()}

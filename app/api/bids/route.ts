@@ -3,6 +3,10 @@ import { getContractorId } from "@/lib/contractorSession";
 import { sendBidReceivedEmail } from "@/lib/email";
 import { prisma } from "@/lib/prisma";
 import { hasWriteAccess } from "@/lib/apiAuth";
+import { runBidReview } from "@/lib/bidReview";
+
+// The bid review reads PDFs and calls Claude after the response is sent.
+export const maxDuration = 300;
 
 // Bid amounts are confidential: only the owner/admin (or the agent API key)
 // may list bids. Contractors see their own via /api/bids/my-bids.
@@ -27,6 +31,7 @@ export async function GET(req: NextRequest) {
         project: true,
         trade: true,
         documents: { select: { id: true, name: true, fileUrl: true, fileName: true } },
+        reviews: { orderBy: { createdAt: "desc" }, take: 1 },
         contractor: {
           select: {
             id: true, email: true, companyName: true, contactName: true, phone: true, address: true, website: true, logo: true,
@@ -106,6 +111,13 @@ export async function POST(req: NextRequest) {
     });
 
     after(() => sendBidReceivedEmail(bid));
+    // Give the sub ~2 minutes to attach their bid PDF, then review it against the spec
+    // (an attached document triggers its own review, so skip if one already ran).
+    after(async () => {
+      await new Promise((r) => setTimeout(r, 120000));
+      const done = await prisma.bidReview.count({ where: { bidId: bid.id } });
+      if (!done) await runBidReview(bid.id).catch((e) => console.error("bid review", e));
+    });
 
     const { password: _pw, ...contractor } = bid.contractor;
     return NextResponse.json({ success: true, data: { ...bid, contractor }, message: "Bid submitted successfully" }, { status: 201 });

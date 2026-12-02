@@ -829,6 +829,7 @@ model Bid {
   documents     Document[]
 
   // Contract (if approved)
+  reviews       BidReview[]
   contract      Contract?
 
   createdAt     DateTime  @default(now())
@@ -938,3 +939,26 @@ model ChangeOrder {
   @@map("change_orders")
 }
 
+
+// BID REVIEW: automatic cross-check of a bid against the trade's bid spec,
+// addenda, schedules, budget and the other bids (lib/bidReview.ts).
+model BidReview {
+  id            String    @id @default(cuid())
+  bidId         String
+  bid           Bid       @relation(fields: [bidId], references: [id], onDelete: Cascade)
+  status        String    @default("running") // running, done, error
+  verdict       String?   // ready, clarify, serious
+  summary       String?
+  includedScope Json?
+  flags         Json?     // BidFlag[]
+  priceNote     String?
+  emailSubject  String?
+  emailBody     String?
+  sourcesUsed   Json?
+  error         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([bidId])
+  @@map("bid_reviews")
+}
