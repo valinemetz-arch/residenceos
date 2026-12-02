@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
       orderBy: [{ category: "asc" }, { description: "asc" }],
       select: {
         id: true, category: true, description: true, budgetedAmount: true, actualAmount: true, status: true,
-        vendor: true, securedAmount: true, lockedAt: true, paidDate: true, trade: { select: { name: true } },
+        vendor: true, securedAmount: true, lockedAt: true, paidDate: true, tradeId: true, trade: { select: { name: true } },
       },
     }),
     prisma.bid.findMany({
@@ -78,7 +78,10 @@ export async function GET(req: NextRequest) {
     const matches = pendingBids.filter((x) => {
       const n = x.trade?.name?.toLowerCase();
       if (!n) return false;
-      return n === tName || b.description.toLowerCase().includes(n);
+      if (n === tName || (x.tradeId && x.tradeId === b.tradeId)) return true;
+      const d = b.description.toLowerCase();
+      // "Pool & Spa" bids match "Pool / Spa"; "Plumbing Labor" matches "Plumbing".
+      return d.includes(n) || d.split(/[^a-z]+/)[0] === n.split(/[^a-z]+/)[0];
     });
     return { ...b, bidsReceived: matches.length, lowBid: matches.length ? Math.min(...matches.map((m) => m.amount)) : null };
   });
