@@ -26,13 +26,14 @@ export async function buildScope(bidId: string): Promise<{ sections: ScopeSectio
   if (!bid) throw new Error("Bid not found");
   const tradeId = bid.tradeId;
   const tradeName = bid.trade?.name || "General";
+  const grantedDocIds = tradeId ? (await prisma.tradeResourceAccess.findMany({ where: { tradeId, resourceType: "document" }, select: { resourceId: true } })).map((g) => g.resourceId) : [];
   const [items, assets, docs] = await Promise.all([
     tradeId ? prisma.takeoffItem.findMany({ where: { tradeId, status: "confirmed" }, orderBy: { createdAt: "asc" } }) : [],
     tradeId ? prisma.asset.findMany({ where: { tradeId }, include: { space: { select: { name: true } } }, orderBy: { name: "asc" } }) : [],
     prisma.document.findMany({
       where: {
         NOT: { fileUrl: { contains: "/uploads/document/owner/" } },
-        OR: [...(tradeId ? [{ tradeId }] : []), { type: "plan", visibleToAll: true }],
+        OR: [...(tradeId ? [{ tradeId }] : []), ...(grantedDocIds.length ? [{ id: { in: grantedDocIds } }] : []), { type: "plan", visibleToAll: true, tradeId: null }],
       },
       orderBy: { name: "asc" },
     }),

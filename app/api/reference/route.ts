@@ -79,7 +79,7 @@ export async function GET(req: NextRequest) {
             OR: [
               { tradeId: tradeId! },
               { id: { in: grantedIds("document") } },
-              { visibleToAll: true },
+              { visibleToAll: true, tradeId: null },
               ...(requestingContractorId ? [{ contractorId: requestingContractorId }] : []),
             ],
             pages: { none: {} },

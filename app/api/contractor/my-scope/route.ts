@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getContractorId } from "@/lib/contractorSession";
 import { effectiveTradeIds } from "@/lib/contractorTrades";
+import { contractorDocumentWhere } from "@/lib/contractorDocs";
 
 // Everything a subcontractor needs for their trade(s), and nothing else:
 // selections/specs, confirmed takeoff quantities, plans & spec documents,
@@ -38,6 +39,7 @@ export async function GET(req: NextRequest) {
   const grants = tradeIds.length ? await prisma.tradeResourceAccess.findMany({ where: { tradeId: { in: tradeIds } } }) : [];
   const granted = (type: string) => grants.filter((g) => g.resourceType === type).map((g) => g.resourceId);
 
+  const docScope = await contractorDocumentWhere(tradeIds, contractorId);
   const [assets, takeoff, documents, photos, house] = await Promise.all([
     prisma.asset.findMany({
       where: { OR: [{ tradeId: { in: tradeIds } }, { id: { in: granted("asset") } }] },
@@ -46,10 +48,7 @@ export async function GET(req: NextRequest) {
     }),
     prisma.takeoffItem.findMany({ where: { tradeId: { in: tradeIds }, status: "confirmed" }, select: { id: true, description: true, quantity: true, unit: true, trade: { select: { name: true } } } }),
     prisma.document.findMany({
-      where: {
-        NOT: { fileUrl: { contains: "/uploads/document/owner/" } },
-        OR: [{ tradeId: { in: tradeIds } }, { id: { in: granted("document") } }, { visibleToAll: true }, { contractorId }],
-      },
+      where: docScope.where,
       select: { id: true, name: true, type: true, fileUrl: true, tradeId: true },
       orderBy: { name: "asc" },
     }),

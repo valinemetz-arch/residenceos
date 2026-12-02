@@ -7,6 +7,8 @@ import { prisma } from "@/lib/prisma";
 import { successResponse, errorResponse } from "@/lib/api";
 import { hasWriteAccess } from "@/lib/apiAuth";
 import { getContractorId } from "@/lib/contractorSession";
+import { effectiveTradeIds } from "@/lib/contractorTrades";
+import { contractorDocumentWhere } from "@/lib/contractorDocs";
 
 // Files uploaded under this Blob prefix are owner-only (bids, contracts,
 // permits, due diligence). Only owner/admin logins or the agent API key see
@@ -23,7 +25,16 @@ export async function GET(req: NextRequest) {
     // "Project" tab) returns every house document, with the relations
     // needed to group by room and trade-scope by specification.
     const canSeeOwnerOnly = await hasWriteAccess(req);
-    const ownerFilter = canSeeOwnerOnly ? {} : { NOT: { fileUrl: { contains: OWNER_ONLY_PREFIX } } };
+    let ownerFilter: any = canSeeOwnerOnly ? {} : { NOT: { fileUrl: { contains: OWNER_ONLY_PREFIX } } };
+    // A signed-in contractor only gets their own trade's documents (see
+    // lib/contractorDocs.ts), never the whole house's.
+    if (!canSeeOwnerOnly) {
+      const cid = await getContractorId(req);
+      if (cid) {
+        const { tradeIds } = await effectiveTradeIds(cid);
+        ownerFilter = (await contractorDocumentWhere(tradeIds, cid)).where;
+      }
+    }
 
     const documents = await prisma.document.findMany({
       where: { ...(projectId ? { projectId } : {}), ...ownerFilter },
@@ -146,6 +157,27 @@ export async function DELETE(req: NextRequest) {
   try {
     await prisma.document.delete({ where: { id } });
     return NextResponse.json(successResponse(null, "Document deleted"));
+  } catch {
+    return NextResponse.json(errorResponse("Document not found"), { status: 404 });
+  }
+}
+
+// PATCH /api/documents?id=... - owner/agent: retag who sees a document
+// (tradeId, visibleToAll) or rename it.
+export async function PATCH(req: NextRequest) {
+  if (!(await hasWriteAccess(req))) {
+    return NextResponse.json(errorResponse("Not allowed"), { status: 403 });
+  }
+  const id = new URL(req.url).searchParams.get("id");
+  if (!id) return NextResponse.json(errorResponse("id is required"), { status: 400 });
+  const body = await req.json();
+  const data: Record<string, unknown> = {};
+  if ("tradeId" in body) data.tradeId = body.tradeId || null;
+  if ("visibleToAll" in body) data.visibleToAll = !!body.visibleToAll;
+  if (typeof body.name === "string" && body.name.trim()) data.name = body.name.trim();
+  try {
+    const doc = await prisma.document.update({ where: { id }, data, select: { id: true, name: true, tradeId: true, visibleToAll: true } });
+    return NextResponse.json(successResponse(doc));
   } catch {
     return NextResponse.json(errorResponse("Document not found"), { status: 404 });
   }
