@@ -52,6 +52,6 @@ export async function POST(req: NextRequest) {
   if (Array.isArray(b.documentIds) && b.documentIds.length) {
     await prisma.document.updateMany({ where: { id: { in: b.documentIds } }, data: { bidId: bid.id } });
   }
-  after(async () => { await runBidReview(bid.id).catch((e) => console.error("bid review", e)); });
+  if (!b.skipReview) after(async () => { await runBidReview(bid.id).catch((e) => console.error("bid review", e)); });
   return NextResponse.json({ success: true, data: { bidId: bid.id, contractorId: contractor.id, trade: trade.name } }, { status: 201 });
 }
