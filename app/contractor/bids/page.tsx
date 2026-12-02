@@ -47,7 +47,7 @@ export default function BidsPage() {
 
   return (
     <PortalShell role="contractor" identityName={contractor.companyName} trade={tradeNames.join(", ")}>
-      <PortalHeader projectName="ResidenceOS" pageTitle="Bids" />
+      <PortalHeader projectName="Nemetz Residence" pageTitle="Bids" />
 
       {loading ? (
         <div className="flex items-center justify-center py-12">

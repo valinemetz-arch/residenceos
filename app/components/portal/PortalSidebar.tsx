@@ -92,7 +92,7 @@ export function PortalSidebar({ role, identityName, trade }: PortalSidebarProps)
     >
       <div style={{ padding: "0 10px 18px" }}>
         <div style={{ fontFamily: "var(--font-heading)", fontSize: 19, fontWeight: 600 }}>
-          ResidenceOS
+          Nemetz Residence
         </div>
         <div
           style={{

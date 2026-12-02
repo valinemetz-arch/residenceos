@@ -238,7 +238,7 @@ export default function ContractorProfile() {
 
   return (
     <PortalShell role="contractor" identityName={authContractor.companyName} trade={tradeNames.join(", ")}>
-      <PortalHeader projectName="ResidenceOS" pageTitle="Profile" />
+      <PortalHeader projectName="Nemetz Residence" pageTitle="Profile" />
 
       {loading ? (
         <div className="flex items-center justify-center py-12">

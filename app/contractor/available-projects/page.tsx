@@ -39,7 +39,7 @@ export default function AvailableProjectsPage() {
 
   return (
     <PortalShell role="contractor" identityName={contractor.companyName} trade={tradeNames.join(", ")}>
-      <PortalHeader projectName="ResidenceOS" pageTitle="Available Projects" />
+      <PortalHeader projectName="Nemetz Residence" pageTitle="Available Projects" />
 
       {loading ? (
         <div className="flex items-center justify-center py-12">

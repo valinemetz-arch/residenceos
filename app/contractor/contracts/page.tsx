@@ -19,7 +19,7 @@ export default function ContractorContractsPage() {
 
   return (
     <PortalShell role="contractor" identityName={contractor.companyName} trade={tradeNames.join(", ")}>
-      <PortalHeader projectName="ResidenceOS" pageTitle="Contracts" />
+      <PortalHeader projectName="Nemetz Residence" pageTitle="Contracts" />
       <ContractorsContracts contractorId={contractor.id} />
     </PortalShell>
   );

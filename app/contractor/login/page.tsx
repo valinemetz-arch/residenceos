@@ -58,7 +58,7 @@ export default function ContractorLogin() {
         {/* Header */}
         <div className="text-center mb-8">
           <h1 className="text-3xl font-bold dark:text-white">
-            🏗️ ResidenceOS
+            Nemetz Residence
           </h1>
           <p className="text-[#5A5A5A] dark:text-[#A8A8A8] mt-2">
             Contractor Portal

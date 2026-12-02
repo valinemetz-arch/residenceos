@@ -202,7 +202,7 @@ export default function ProjectDetails() {
   if (!project) {
     return (
       <PortalShell role="contractor" identityName={contractor.companyName} trade={tradeNames.join(", ")}>
-        <PortalHeader projectName="ResidenceOS" pageTitle="Project Details" />
+        <PortalHeader projectName="Nemetz Residence" pageTitle="Project Details" />
         <p className="card-meta">Project not found</p>
       </PortalShell>
     );
