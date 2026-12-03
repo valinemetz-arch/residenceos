@@ -80,6 +80,7 @@ export async function PUT(
         dueDate: body.dueDate ? new Date(body.dueDate) : null,
         paidDate: body.paidDate ? new Date(body.paidDate) : null,
         notes: body.notes || null,
+        ...(body.tradeId !== undefined ? { tradeId: body.tradeId || null } : {}),
         ...(body.unlock ? { lockedAt: null } : {}),
       },
       include: {

@@ -15,7 +15,13 @@ interface Space {
 
 import type { BudgetItemWithRelations } from "@/lib/types";
 
-interface BudgetItem extends BudgetItemWithRelations {}
+interface BudgetItem extends BudgetItemWithRelations {
+  currentAmount?: number;
+  currentBasis?: "secured" | "high bid" | "budget";
+  bidsReceived?: number;
+  highBid?: number | null;
+  lowBid?: number | null;
+}
 
 const STATUS_LABEL: Record<string, string> = {
   planning: "Planning",
@@ -125,6 +131,7 @@ export function BudgetListWithForms() {
   const totalBudgeted = items.reduce((sum, item) => sum + (item.budgetedAmount || 0), 0);
   const totalActual = items.reduce((sum, item) => sum + (item.actualAmount || 0), 0);
   const totalRemaining = totalBudgeted - totalActual;
+  const totalCurrent = items.reduce((sum, item) => sum + (item.currentAmount ?? item.budgetedAmount ?? 0), 0);
 
   if (loading) {
     return (
@@ -146,12 +153,16 @@ export function BudgetListWithForms() {
 
       {/* Summary Cards */}
       {items.length > 0 && (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 14, marginBottom: 24 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 14, marginBottom: 24 }}>
           <div className="card" style={{ padding: "18px 20px" }}>
             <div className="card-title" style={{ fontSize: 28 }}>
               {formatCurrency(totalBudgeted)}
             </div>
             <div className="card-meta" style={{ marginTop: 4 }}>Total Budgeted</div>
+          </div>
+          <div className="card" style={{ padding: "18px 20px" }}>
+            <div className="card-title" style={{ fontSize: 28 }}>{formatCurrency(totalCurrent)}</div>
+            <div className="card-meta" style={{ marginTop: 4 }}>Current Budget (secured price, else highest bid, else budget)</div>
           </div>
           <div className="card" style={{ padding: "18px 20px" }}>
             <div className="card-title" style={{ fontSize: 28 }}>
@@ -186,6 +197,7 @@ export function BudgetListWithForms() {
               <th>Name</th>
               <th>Category</th>
               <th style={{ textAlign: "right" }}>Budgeted</th>
+              <th style={{ textAlign: "right" }}>Current</th>
               <th style={{ textAlign: "right" }}>Spent</th>
               <th style={{ textAlign: "right" }}>Remaining</th>
               <th>Status</th>
@@ -201,6 +213,12 @@ export function BudgetListWithForms() {
                   <td>{item.category}</td>
                   <td style={{ textAlign: "right" }}>
                     {item.budgetedAmount ? formatCurrency(item.budgetedAmount) : "—"}
+                  </td>
+                  <td style={{ textAlign: "right" }}>
+                    {formatCurrency(item.currentAmount ?? item.budgetedAmount ?? 0)}
+                    <div className="card-meta" style={{ fontSize: 11 }}>
+                      {item.currentBasis === "secured" ? "secured" : item.currentBasis === "high bid" ? `high of ${item.bidsReceived} bid${item.bidsReceived === 1 ? "" : "s"}` : "budget"}
+                    </div>
                   </td>
                   <td style={{ textAlign: "right" }}>
                     {item.actualAmount ? formatCurrency(item.actualAmount) : "—"}

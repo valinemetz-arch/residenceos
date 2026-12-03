@@ -1,3 +1,4 @@
+import { applyBidsToBudget } from "@/lib/budgetCurrent";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getLenderViewer, isManager } from "@/lib/lenderAuth";
@@ -73,27 +74,16 @@ export async function GET(req: NextRequest) {
 
   // Bids received (not yet awarded), matched to budget lines by trade
   const pendingBids = await prisma.bid.findMany({ where: { status: "pending" }, select: { amount: true, tradeId: true, trade: { select: { name: true } } } });
-  const budgetWithBids = budgetItems.map((b) => {
-    const tName = b.trade?.name?.toLowerCase();
-    const matches = pendingBids.filter((x) => {
-      const n = x.trade?.name?.toLowerCase();
-      if (!n) return false;
-      if (n === tName || (x.tradeId && x.tradeId === b.tradeId)) return true;
-      const d = b.description.toLowerCase();
-      // "Pool & Spa" bids match "Pool / Spa"; "Plumbing Labor" matches "Plumbing".
-      return d.includes(n) || d.split(/[^a-z]+/)[0] === n.split(/[^a-z]+/)[0];
-    });
-    return { ...b, bidsReceived: matches.length, lowBid: matches.length ? Math.min(...matches.map((m) => m.amount)) : null };
-  });
+  const budgetWithBids = applyBidsToBudget(budgetItems, pendingBids);
 
   // Budget totals
-  const totals = budgetItems.reduce(
+  const totals = budgetWithBids.reduce(
     (t, b) => {
       t.budgeted += b.budgetedAmount || 0;
       t.secured += b.securedAmount || 0;
       t.actual += b.actualAmount || 0;
       if (b.status === "paid") t.paid += b.actualAmount || b.securedAmount || b.budgetedAmount || 0;
-      t.current += b.securedAmount ?? b.budgetedAmount ?? 0;
+      t.current += b.currentAmount;
       return t;
     },
     { budgeted: 0, secured: 0, actual: 0, paid: 0, current: 0 }

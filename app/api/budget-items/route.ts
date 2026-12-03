@@ -1,3 +1,4 @@
+import { applyBidsToBudget } from "@/lib/budgetCurrent";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { successResponse, errorResponse } from "@/lib/api";
@@ -17,7 +18,8 @@ export async function GET(req: NextRequest) {
       orderBy: { createdAt: "desc" },
     });
 
-    return NextResponse.json(successResponse(budgetItems));
+    const pendingBids = await prisma.bid.findMany({ where: { status: "pending" }, select: { id: true, amount: true, tradeId: true, trade: { select: { name: true } } } });
+    return NextResponse.json(successResponse(applyBidsToBudget(budgetItems, pendingBids)));
   } catch (error) {
     console.error(error);
     return NextResponse.json(
