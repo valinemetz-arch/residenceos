@@ -31,6 +31,10 @@ interface Document {
 const GC_TRADE = "General Contractor";
 const MAX_BID_FILE = 50 * 1024 * 1024;
 
+type FormItem = { label: string; unit?: string };
+type Line = { label: string; unit?: string; price: string; excluded: boolean; note: string };
+const money = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD" });
+
 interface BidData {
   amount: string;
   notes: string;
@@ -51,6 +55,27 @@ export default function ProjectDetails() {
   const [myTrades, setMyTrades] = useState<{ id: string; name: string }[]>([]);
   const [bidTradeId, setBidTradeId] = useState("");
   const [bidFile, setBidFile] = useState<File | null>(null);
+  const [bidForm, setBidForm] = useState<{ title: string | null; items: FormItem[] } | null>(null);
+  const [lines, setLines] = useState<Line[]>([]);
+  const [mode, setMode] = useState<"form" | "upload">("form");
+
+  useEffect(() => {
+    setBidForm(null);
+    setLines([]);
+    if (!bidTradeId) return;
+    fetch(`/api/bid-forms?tradeId=${bidTradeId}`)
+      .then((r) => (r.ok ? r.json() : { data: null }))
+      .then((d) => {
+        const f = d.data as { title: string | null; items: FormItem[] } | null;
+        setBidForm(f);
+        setLines((f?.items || []).map((i) => ({ label: i.label, unit: i.unit, price: "", excluded: false, note: "" })));
+        setMode(f ? "form" : "upload");
+      })
+      .catch(() => {});
+  }, [bidTradeId]);
+
+  const formTotal = lines.reduce((t, l) => t + (!l.excluded && l.price ? Number(l.price) || 0 : 0), 0);
+  const setLine = (i: number, patch: Partial<Line>) => setLines((ls) => ls.map((l, k) => (k === i ? { ...l, ...patch } : l)));
   const [bidData, setBidData] = useState<BidData>({
     amount: "",
     notes: "",
@@ -100,9 +125,26 @@ export default function ProjectDetails() {
 
   const handleBidSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!bidData.amount) {
-      toast.error("Error", "Please enter a bid amount");
-      return;
+    const usingForm = !!bidForm && mode === "form";
+    if (usingForm) {
+      const missing = lines.filter((l) => !l.excluded && !l.price);
+      if (missing.length) {
+        toast.error("Bid form incomplete", `Enter a price or check "Not included" for: ${missing.slice(0, 3).map((l) => l.label).join("; ")}${missing.length > 3 ? "…" : ""}`);
+        return;
+      }
+      if (formTotal <= 0) {
+        toast.error("Error", "Your bid form total is $0");
+        return;
+      }
+    } else {
+      if (!bidData.amount) {
+        toast.error("Error", "Please enter a bid amount");
+        return;
+      }
+      if (bidForm && !bidFile) {
+        toast.error("Error", "Attach your bid / estimate file, or switch to the online bid form");
+        return;
+      }
     }
 
     if (!contractor) {
@@ -126,7 +168,10 @@ export default function ProjectDetails() {
         body: JSON.stringify({
           projectId,
           tradeId: bidTradeId,
-          amount: parseFloat(bidData.amount),
+          amount: usingForm ? formTotal : parseFloat(bidData.amount),
+          lineItems: usingForm
+            ? lines.map((l) => ({ label: l.label, unit: l.unit, price: l.excluded ? null : Number(l.price), excluded: l.excluded, note: l.note }))
+            : undefined,
           notes: bidData.notes,
           includesInstallation: bidData.includesInstallation,
           installEstimate: bidData.installEstimate || null,
@@ -170,6 +215,7 @@ export default function ProjectDetails() {
       toast.success("Success", "Bid submitted successfully");
       setBidData({ amount: "", notes: "", includesInstallation: true, installEstimate: "" });
       setBidFile(null);
+      setLines((ls) => ls.map((l) => ({ ...l, price: "", excluded: false, note: "" })));
       loadProjectData();
     } catch (error) {
       toast.error("Error", error instanceof Error ? error.message : "Failed to submit bid");
@@ -307,20 +353,80 @@ export default function ProjectDetails() {
                 : "Bidding more than one trade? Submit a separate bid for each. Add trades on your Profile page."}
             </p>
           </div>
-          <div>
-            <label style={{ display: "block", fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
-              Bid Amount ($)
-            </label>
-            <input
-              type="number"
-              step="0.01"
-              value={bidData.amount}
-              onChange={(e) => setBidData({ ...bidData, amount: e.target.value })}
-              placeholder="Enter your bid amount"
-              style={{ width: "100%" }}
-              required
-            />
-          </div>
+          {bidForm && (
+            <div>
+              <div role="tablist" style={{ display: "inline-flex", border: "1px solid var(--color-divider)", borderRadius: 8, padding: 3, gap: 3 }}>
+                {(["form", "upload"] as const).map((m) => (
+                  <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)}
+                    className={mode === m ? "btn btn-primary" : "btn btn-secondary"} style={{ padding: "6px 12px", fontSize: 13 }}>
+                    {m === "form" ? "Fill in the bid form" : "Upload my own bid"}
+                  </button>
+                ))}
+              </div>
+              <p className="card-meta" style={{ marginTop: 6 }}>
+                {mode === "form"
+                  ? "Price every line from the owner's bid form (the same list at the end of the bid spec) so all bids compare apples to apples. You can still attach your own proposal below."
+                  : "Upload your bid/estimate. It will be checked line by line against the owner's bid form and spec – anything missing comes back to you as a question."}
+              </p>
+            </div>
+          )}
+
+          {bidForm && mode === "form" ? (
+            <div style={{ overflowX: "auto" }}>
+              {bidForm.title && <div style={{ fontWeight: 600, marginBottom: 8 }}>{bidForm.title}</div>}
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+                <thead>
+                  <tr style={{ textAlign: "left", borderBottom: "1px solid var(--color-divider)" }}>
+                    <th style={{ padding: "6px 4px" }}>Line item</th>
+                    <th style={{ padding: "6px 4px", width: 80 }}>Unit</th>
+                    <th style={{ padding: "6px 4px", width: 140 }}>Price ($)</th>
+                    <th style={{ padding: "6px 4px", width: 90 }}>Not included</th>
+                    <th style={{ padding: "6px 4px", width: 200 }}>Note / unit rate</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {lines.map((l, i) => (
+                    <tr key={i} style={{ borderBottom: "1px solid var(--color-divider)", opacity: l.excluded ? 0.6 : 1 }}>
+                      <td style={{ padding: "6px 4px" }}>{l.label}</td>
+                      <td style={{ padding: "6px 4px" }} className="card-meta">{l.unit || "LS"}</td>
+                      <td style={{ padding: "6px 4px" }}>
+                        <input type="number" step="0.01" min="0" value={l.price} disabled={l.excluded}
+                          onChange={(e) => setLine(i, { price: e.target.value })} style={{ width: "100%" }} aria-label={`Price for ${l.label}`} />
+                      </td>
+                      <td style={{ padding: "6px 4px", textAlign: "center" }}>
+                        <input type="checkbox" checked={l.excluded} onChange={(e) => setLine(i, { excluded: e.target.checked, price: e.target.checked ? "" : l.price })} aria-label={`${l.label} not included`} />
+                      </td>
+                      <td style={{ padding: "6px 4px" }}>
+                        <input type="text" value={l.note} onChange={(e) => setLine(i, { note: e.target.value })} placeholder={l.excluded ? "Why excluded?" : "Optional"} style={{ width: "100%" }} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td colSpan={2} style={{ padding: "10px 4px", fontWeight: 700 }}>Bid total</td>
+                    <td style={{ padding: "10px 4px", fontWeight: 700 }}>{money(formTotal)}</td>
+                    <td colSpan={2} className="card-meta" style={{ padding: "10px 4px" }}>{lines.filter((l) => l.excluded).length} line(s) not included</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          ) : (
+            <div>
+              <label style={{ display: "block", fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
+                Bid Amount ($)
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                value={bidData.amount}
+                onChange={(e) => setBidData({ ...bidData, amount: e.target.value })}
+                placeholder="Enter your bid amount"
+                style={{ width: "100%" }}
+                required
+              />
+            </div>
+          )}
 
           <div>
             <label style={{ display: "block", fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
@@ -365,7 +471,7 @@ export default function ProjectDetails() {
 
           <div>
             <label style={{ display: "block", fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
-              Bid / Estimate File (Optional, PDF preferred)
+              {bidForm && mode === "upload" ? "Bid / Estimate File (required, PDF preferred)" : "Bid / Estimate File (Optional, PDF preferred)"}
             </label>
             <input
               type="file"

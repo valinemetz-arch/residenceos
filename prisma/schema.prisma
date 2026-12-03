@@ -605,6 +605,8 @@ model Trade {
   bids          Bid[]
   budgetItems   BudgetItem[]
 
+  bidForm       TradeBidForm?
+
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -817,6 +819,7 @@ model Bid {
   amount        Float
   notes         String?
   includesInstallation Boolean? // whether this bid amount includes installation labor
+  lineItems     Json?     // priced answers to the owner's bid form: [{label, unit, price, excluded, note}]
   installEstimate      String?  // free-text time estimate, e.g. "2 days", "16-20 hrs"
   status        String    @default("pending") // pending, approved, rejected, withdrawn
   submittedAt   DateTime?
@@ -961,4 +964,18 @@ model BidReview {
 
   @@index([bidId])
   @@map("bid_reviews")
+}
+
+// The owner's bid form for a trade (line items from the read-before-bidding spec).
+model TradeBidForm {
+  id        String   @id @default(cuid())
+  tradeId   String   @unique
+  trade     Trade    @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+  title     String?
+  items     Json     // [{label, unit}]
+  sourceDoc String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("trade_bid_forms")
 }

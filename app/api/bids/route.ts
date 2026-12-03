@@ -4,6 +4,7 @@ import { sendBidReceivedEmail } from "@/lib/email";
 import { prisma } from "@/lib/prisma";
 import { hasWriteAccess } from "@/lib/apiAuth";
 import { runBidReview } from "@/lib/bidReview";
+import { cleanLineItems, lineTotal } from "@/lib/bidLineItems";
 
 // The bid review reads PDFs and calls Claude after the response is sent.
 export const maxDuration = 300;
@@ -67,7 +68,9 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { projectId, tradeId, amount, notes, includesInstallation, installEstimate } = body;
+    const { projectId, tradeId, notes, includesInstallation, installEstimate } = body;
+    const lineItems = cleanLineItems(body.lineItems);
+    const amount = body.amount ? Number(body.amount) : lineItems ? lineTotal(lineItems) : 0;
 
     // The bidder is always the logged-in contractor (never trusted from the body).
     const contractorId = await getContractorId(req);
@@ -100,7 +103,8 @@ export async function POST(req: NextRequest) {
         projectId,
         contractorId,
         tradeId,
-        amount: parseFloat(amount),
+        amount,
+        lineItems: lineItems ?? undefined,
         notes: notes || null,
         includesInstallation: includesInstallation ?? null,
         installEstimate: installEstimate || null,

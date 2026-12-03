@@ -13,6 +13,7 @@ interface Bid {
   notes: string | null;
   includesInstallation: boolean | null;
   installEstimate: string | null;
+  lineItems?: { label: string; unit?: string; price: number | null; excluded?: boolean; note?: string }[] | null;
   status: string;
   submittedAt: string | null;
   trade: { id: string; name: string } | null;
@@ -32,6 +33,14 @@ export default function BidsPage() {
   const [bids, setBids] = useState<Bid[]>([]);
   const [loading, setLoading] = useState(true);
   const [awarding, setAwarding] = useState<string | null>(null);
+  const [forms, setForms] = useState<Record<string, { label: string; unit?: string }[]>>({});
+  useEffect(() => {
+    authFetch("/api/bid-forms").then((r) => (r.ok ? r.json() : { data: [] })).then((d) => {
+      const m: Record<string, { label: string; unit?: string }[]> = {};
+      for (const f of d.data || []) m[f.tradeId] = f.items;
+      setForms(m);
+    }).catch(() => {});
+  }, []);
 
   const load = async () => {
     try {
@@ -138,6 +147,37 @@ export default function BidsPage() {
                         ))}
                       </p>
                     )}
+                    {(() => {
+                      const form = b.trade ? forms[b.trade.id] : undefined;
+                      const li = b.lineItems || [];
+                      if (!form && !li.length) return null;
+                      if (!li.length) return <p style={{ fontSize: 13, margin: "6px 0 0", color: "#b8742a" }}>Bid form not used – the uploaded bid is checked against the {form!.length} bid-form lines in the review below.</p>;
+                      const rows = (form || li).map((f) => ({ f, it: li.find((x) => x.label === f.label) }));
+                      const red = rows.filter((r) => !r.it || (r.it.price == null && !r.it.excluded)).length;
+                      const yel = rows.filter((r) => r.it?.excluded).length;
+                      return (
+                        <details style={{ marginTop: 8 }}>
+                          <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 600 }}>
+                            Bid form: {rows.length} lines · {red ? <span style={{ color: "#a03a2c" }}>{red} not priced</span> : "all priced"}{yel ? <span style={{ color: "#b8742a" }}> · {yel} excluded</span> : ""}
+                          </summary>
+                          <table style={{ width: "100%", fontSize: 12.5, borderCollapse: "collapse", marginTop: 6 }}>
+                            <tbody>
+                              {rows.map(({ f, it }, i) => {
+                                const bad = !it || (it.price == null && !it.excluded);
+                                return (
+                                  <tr key={i} style={{ borderTop: "1px solid var(--color-divider)", background: bad ? "#fbebeb" : it?.excluded ? "#f9eeda" : undefined }}>
+                                    <td style={{ padding: "4px 6px" }}>{f.label}</td>
+                                    <td style={{ padding: "4px 6px", width: 70 }} className="card-meta">{f.unit || it?.unit || "LS"}</td>
+                                    <td style={{ padding: "4px 6px", width: 120, textAlign: "right", fontWeight: 600 }}>{bad ? "NOT PRICED" : it!.excluded ? "Excluded" : money(it!.price || 0)}</td>
+                                    <td style={{ padding: "4px 6px" }} className="card-meta">{it?.note || ""}</td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </details>
+                      );
+                    })()}
                     <BidReviewPanel bidId={b.id} contractorEmail={b.contractor.email} initial={b.reviews?.[0] ?? null} />
                     {b.contract && (
                       <p style={{ fontSize: 13, margin: "6px 0 0", display: "flex", gap: 6, alignItems: "center" }}>

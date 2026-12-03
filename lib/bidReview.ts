@@ -114,6 +114,11 @@ export async function runBidReview(bidId: string, opts: { notify?: boolean } = {
     const budget = await prisma.budgetItem.findMany({ where: bid.tradeId ? { OR: [{ tradeId: bid.tradeId }, { description: { contains: bid.trade?.name.split(/[ /&]/)[0] || "zzz", mode: "insensitive" } }] } : { id: "none" }, select: { description: true, budgetedAmount: true } });
     const others = bid.tradeId ? await prisma.bid.findMany({ where: { tradeId: bid.tradeId, id: { not: bid.id } }, select: { amount: true, status: true, notes: true, contractor: { select: { companyName: true } } } }) : [];
 
+    const form = bid.tradeId ? await prisma.tradeBidForm.findUnique({ where: { tradeId: bid.tradeId } }) : null;
+    const li = (bid.lineItems as { label: string; unit?: string; price: number | null; excluded?: boolean; note?: string }[] | null) || [];
+    const lineText = li.length
+      ? li.map((i) => `- ${i.label}${i.unit ? " [" + i.unit + "]" : ""}: ${i.excluded ? "EXCLUDED" : i.price != null ? money(i.price) : "NOT PRICED"}${i.note ? " – " + i.note : ""}`).join("\n")
+      : form ? "(bidder did not use the online bid form – compare the uploaded bid against these required lines: " + (form.items as { label: string }[]).map((x) => x.label).join("; ") + ")" : "(no line items)";
     const today = new Date();
     const prompt = `You are the owner's construction bid reviewer for a high-end custom home: Nemetz Residence + ADU, 1330 Paseo de Caballo, San Luis Obispo, CA (owner-builder Vali Nemetz).
 Compare the subcontractor's bid against the owner's bid requirements and flag EVERYTHING that is inconsistent, missing, excluded, vague, or could change cost or the award decision. Be specific and cite the spec section/line. Do not invent requirements that are not in the documents below; when the bid is silent on a required item, flag it as "not addressed".
@@ -124,6 +129,8 @@ BID AMOUNT: ${money(bid.amount)}
 INCLUDES INSTALLATION: ${bid.includesInstallation === null ? "not stated" : bid.includesInstallation ? "yes" : "NO – materials only"}
 DURATION: ${bid.installEstimate || "not stated"}
 BID NOTES: ${bid.notes || "(none)"}
+BID FORM LINE ITEMS (owner's required lines; flag any line not priced, excluded, or out of line with the spec):
+${lineText}
 LICENSE: ${bid.contractor.licenseNumber ? "CSLB #" + bid.contractor.licenseNumber + " " + (bid.contractor.licenseStatus || "status unknown") + (bid.contractor.licenseExpiry ? " exp " + bid.contractor.licenseExpiry.toISOString().slice(0, 10) : "") : "none on file"}
 INSURANCE: ${bid.contractor.insuranceDocument ? "certificate on file" + (bid.contractor.insuranceExpiry ? ", expires " + bid.contractor.insuranceExpiry.toISOString().slice(0, 10) : "") : "NONE on file"}
 TODAY: ${today.toISOString().slice(0, 10)}
