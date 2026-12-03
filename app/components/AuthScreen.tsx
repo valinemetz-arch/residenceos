@@ -67,7 +67,7 @@ export default function AuthScreen({ defaultRole = "owner" }: { defaultRole?: Au
     "w-full rounded-md border border-[#D9D3C7] bg-white/80 px-4 py-3 text-[15px] text-[#1F1F1F] placeholder-[#A39E94] transition focus:border-[#2D5016] focus:outline-none focus:ring-2 focus:ring-[#2D5016]/20";
 
   return (
-    <main className="min-h-screen w-full bg-[#F6F2EA] lg:grid lg:grid-cols-[1fr_460px] xl:grid-cols-[1fr_520px]">
+    <main style={{ colorScheme: "light", ["--background" as string]: "#F6F2EA", ["--foreground" as string]: "#1F2A22" } as React.CSSProperties} className="min-h-screen w-full bg-[#F6F2EA] lg:grid lg:grid-cols-[1fr_460px] xl:grid-cols-[1fr_520px]">
       {/* The home */}
       <section className="relative h-[46vh] min-h-[300px] w-full overflow-hidden lg:h-screen">
         <Image
@@ -82,10 +82,10 @@ export default function AuthScreen({ defaultRole = "owner" }: { defaultRole?: Au
         />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-transparent" />
         <div className="absolute bottom-0 left-0 right-0 p-6 sm:p-10 lg:p-14">
-          <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.32em] text-white/80">
+          <p style={{ color: "rgba(255,255,255,.82)", margin: "0 0 8px" }} className="text-[11px] font-medium uppercase tracking-[0.32em]">
             1330 Paseo de Caballo · San Luis Obispo
           </p>
-          <h1 style={serif} className="text-4xl font-light leading-none text-white drop-shadow-sm sm:text-5xl lg:text-6xl">
+          <h1 style={{ ...serif, color: "#fff", margin: 0, fontWeight: 300 }} className="text-4xl font-light leading-none text-white drop-shadow-sm sm:text-5xl lg:text-6xl">
             Nemetz Residence
           </h1>
           <div className="mt-4 h-px w-16 bg-[#C9A86A]" />
@@ -96,10 +96,10 @@ export default function AuthScreen({ defaultRole = "owner" }: { defaultRole?: Au
       <section className="flex items-start justify-center px-6 py-10 sm:px-10 lg:min-h-screen lg:items-center lg:py-0">
         <div className="w-full max-w-sm">
           <div className="relative mx-auto mb-6 hidden aspect-[1536/1024] w-48 lg:block">
-            <Image src="/nemetz-residence-logo.png" alt="Nemetz Residence" fill sizes="192px" style={{ objectFit: "contain" }} />
+            <Image src="/nemetz-residence-logo.png" alt="Nemetz Residence" fill sizes="192px" style={{ objectFit: "contain", mixBlendMode: "multiply" }} />
           </div>
-          <h2 style={serif} className="text-center text-3xl font-normal text-[#1F2A22]">Welcome</h2>
-          <p className="mt-1 text-center text-sm text-[#6B675F]">Sign in to the project portal</p>
+          <h2 style={{ ...serif, color: "#1F2A22", margin: 0, fontWeight: 400 }} className="text-center text-3xl">Welcome</h2>
+          <p style={{ color: "#6B675F", margin: "4px 0 0" }} className="text-center text-sm">Sign in to the project portal</p>
 
           <div role="tablist" aria-label="Account type" className="mt-8 grid grid-cols-3 rounded-lg border border-[#E2DCD0] bg-white/60 p-1 text-[13px]">
             {ROLES.map((r) => (
@@ -115,18 +115,18 @@ export default function AuthScreen({ defaultRole = "owner" }: { defaultRole?: Au
               </button>
             ))}
           </div>
-          <p className="mt-3 text-center text-xs text-[#8B6F47]">{active.blurb}</p>
+          <p style={{ color: "#8B6F47", margin: "12px 0 0" }} className="text-center text-xs">{active.blurb}</p>
 
           <form onSubmit={submit} className="mt-6 space-y-4">
             <label className="block">
               <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#4A5A42]">Email</span>
-              <input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} className={input} placeholder={role === "contractor" ? "you@company.com" : role === "lender" ? "you@bank.com" : "you@example.com"} />
+              <input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} style={{ background: "#fff", color: "#1F1F1F", borderColor: "#D9D3C7" }} className={input} placeholder={role === "contractor" ? "you@company.com" : role === "lender" ? "you@bank.com" : "you@example.com"} />
             </label>
             <label className="block">
               <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#4A5A42]">Password</span>
-              <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} className={input} placeholder="••••••••" />
+              <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} style={{ background: "#fff", color: "#1F1F1F", borderColor: "#D9D3C7" }} className={input} placeholder="••••••••" />
             </label>
-            {error && <p role="alert" className="rounded-md border border-[#8B3A3A]/40 bg-[#8B3A3A]/5 px-3 py-2 text-sm text-[#8B3A3A]">{error}</p>}
+            {error && <p role="alert" style={{ margin: 0 }} className="rounded-md border border-[#8B3A3A]/40 bg-[#8B3A3A]/5 px-3 py-2 text-sm text-[#8B3A3A]">{error}</p>}
             <button type="submit" disabled={loading} className="w-full rounded-md bg-[#2D5016] py-3 text-[15px] font-semibold tracking-wide text-white shadow-sm transition hover:bg-[#1F3810] disabled:cursor-not-allowed disabled:opacity-60">
               {loading ? "Signing in…" : "Sign In"}
             </button>
@@ -139,7 +139,7 @@ export default function AuthScreen({ defaultRole = "owner" }: { defaultRole?: Au
               <>Need access? Contact the owner, Vali Nemetz.</>
             )}
           </div>
-          <p className="mt-10 text-center text-[11px] uppercase tracking-[0.25em] text-[#A39E94]">Legacy &amp; Land Group</p>
+          <p style={{ color: "#A39E94", margin: "40px 0 0" }} className="text-center text-[11px] uppercase tracking-[0.25em]">Legacy &amp; Land Group</p>
         </div>
       </section>
     </main>
