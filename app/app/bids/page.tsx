@@ -16,7 +16,7 @@ interface Bid {
   lineItems?: { label: string; unit?: string; price: number | null; excluded?: boolean; note?: string }[] | null;
   status: string;
   submittedAt: string | null;
-  trade: { id: string; name: string } | null;
+  trade: { id: string; name: string; sequence?: number | null; drawStage?: number | null } | null;
   contractor: {
     id: string; companyName: string; contactName: string | null; email: string; phone: string | null; website: string | null;
     logo: string | null; licenseNumber: string | null; insuranceDocument: string | null; licenseDocument: string | null; licenseStatus: string | null; licenseExpiry: string | null; insuranceExpiry: string | null;
@@ -60,7 +60,8 @@ export default function BidsPage() {
     const g: Record<string, Bid[]> = {};
     for (const b of bids) (g[b.trade?.name || "No trade selected"] ||= []).push(b);
     for (const k of Object.keys(g)) g[k].sort((a, b) => a.amount - b.amount);
-    return Object.entries(g).sort(([a], [b]) => a.localeCompare(b));
+    const seq = (k: string) => g[k][0]?.trade?.sequence ?? 999;
+    return Object.entries(g).sort(([a], [b]) => seq(a) - seq(b) || a.localeCompare(b));
   }, [bids]);
 
   const award = async (b: Bid) => {

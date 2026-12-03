@@ -5,7 +5,7 @@ import { hasWriteAccess } from "@/lib/apiAuth";
 export async function GET(req: NextRequest) {
   try {
     const trades = await prisma.trade.findMany({
-      orderBy: { name: "asc" },
+      orderBy: [{ sequence: { sort: "asc", nulls: "last" } }, { name: "asc" }],
       select: { id: true, name: true, description: true }
     });
 
@@ -56,4 +56,16 @@ export async function POST(req: NextRequest) {
       { status: 500 }
     );
   }
+}
+
+// PATCH /api/trades  [{ name, sequence?, drawStage? }]  – construction order + loan draw stage (owner / agent key)
+export async function PATCH(req: NextRequest) {
+  if (!(await hasWriteAccess(req))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const rows = (await req.json()) as { name: string; sequence?: number | null; drawStage?: number | null }[];
+  let updated = 0;
+  for (const r of Array.isArray(rows) ? rows : []) {
+    const res = await prisma.trade.updateMany({ where: { name: String(r.name) }, data: { sequence: r.sequence ?? null, drawStage: r.drawStage ?? null } });
+    updated += res.count;
+  }
+  return NextResponse.json({ updated });
 }

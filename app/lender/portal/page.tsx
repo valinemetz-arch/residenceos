@@ -8,6 +8,7 @@ import {
   Loader2, LogOut, FileText, CheckCircle2, Circle, Upload, Building2, Wallet, Award, Camera, ClipboardList, KeyRound, ShieldCheck, ShieldAlert, ExternalLink,
 } from "lucide-react";
 import { authFetch } from "@/lib/authFetch";
+import DrawsTab from "./DrawsTab";
 import { getAccessibleBlobUrl } from "@/lib/blob-url";
 
 type Doc = { id: string; name: string; type: string; fileUrl: string; fileName: string; description: string | null; revisionDate: string; versionNumber: number; lenderCategory: string | null };
@@ -36,6 +37,7 @@ const TABS = [
   { id: "overview", label: "Overview", icon: Building2 },
   { id: "budget", label: "Budget", icon: Wallet },
   { id: "bids", label: "Awarded Contracts", icon: Award },
+  { id: "draws", label: "Draws & Payments", icon: Wallet },
   { id: "documents", label: "Plans & Documents", icon: FileText },
   { id: "checklist", label: "Loan Checklist", icon: ClipboardList },
   { id: "photos", label: "Progress Photos", icon: Camera },
@@ -89,6 +91,7 @@ export default function LenderPortal() {
         {tab === "overview" && <OverviewTab d={data} checklistDone={done} goto={setTab} />}
         {tab === "budget" && <BudgetTab d={data} />}
         {tab === "bids" && <BidsTab d={data} />}
+        {tab === "draws" && <DrawsTab />}
         {tab === "documents" && <DocsTab docs={data.documents} />}
         {tab === "checklist" && <ChecklistTab d={data} reload={load} />}
         {tab === "photos" && <PhotosTab d={data} />}

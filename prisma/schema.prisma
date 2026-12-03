@@ -607,6 +607,12 @@ model Trade {
 
   bidForm       TradeBidForm?
 
+  sequence      Int?      // construction order (1 = first on site)
+
+  drawStage     Int?      // loan draw stage this trade is paid from
+
+  payApps       PaymentApplication[]
+
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -797,6 +803,8 @@ model Contractor {
   lastAccessedAt  DateTime?
   lastReminderSentAt DateTime?
 
+  payApps         PaymentApplication[]
+
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
@@ -834,6 +842,8 @@ model Bid {
   // Contract (if approved)
   reviews       BidReview[]
   contract      Contract?
+
+  payApps       PaymentApplication[]
 
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
@@ -978,4 +988,92 @@ model TradeBidForm {
   updatedAt DateTime @updatedAt
 
   @@map("trade_bid_forms")
+}
+
+// ==================== Construction loan draws & sub payments ====================
+// Lender release schedule (stage draws). Trades map to a stage via Trade.drawStage.
+model LoanDraw {
+  id             String    @id @default(cuid())
+  number         Int       @unique
+  name           String
+  percent        Float     @default(0)   // % of loan released at this stage
+  amount         Float?                  // $ per lender's schedule, when known
+  criteria       String?                 // what the lender's inspector must see
+  status         String    @default("upcoming") // upcoming, open, requested, inspected, funded
+  inspectionDate DateTime?
+  requestedAt    DateTime?
+  fundedAt       DateTime?
+  fundedAmount   Float?
+  notes          String?
+  payApps        PaymentApplication[]
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@map("loan_draws")
+}
+
+// A sub's payment request (pay app / invoice) against an awarded bid.
+model PaymentApplication {
+  id               String    @id @default(cuid())
+  number           Int       // pay app # for this bid (1, 2, 3 …)
+  bidId            String
+  bid              Bid       @relation(fields: [bidId], references: [id], onDelete: Cascade)
+  contractorId     String
+  contractor       Contractor @relation(fields: [contractorId], references: [id], onDelete: Cascade)
+  tradeId          String?
+  trade            Trade?    @relation(fields: [tradeId], references: [id], onDelete: SetNull)
+  drawId           String?
+  draw             LoanDraw? @relation(fields: [drawId], references: [id], onDelete: SetNull)
+  isRetention      Boolean   @default(false)
+  isFinal          Boolean   @default(false)
+  invoiceNumber    String?
+  invoiceUrl       String?
+  invoiceName      String?
+  description      String?
+  periodEnd        DateTime?
+  claimedPercent   Float?    // sub's cumulative % complete
+  verifiedPercent  Float?    // owner/inspector verified cumulative % complete
+  verifyNote       String?
+  verifiedAt       DateTime?
+  workValue        Float     // gross value of work this period
+  retentionPct     Float     @default(10)
+  retentionAmount  Float     @default(0)
+  netAmount        Float     // amount due this payment
+  payableTo        String?   // joint check payee(s), if any
+  status           String    @default("submitted") // submitted, verified, approved, paid, closed, rejected
+  approvedAt       DateTime?
+  approveNote      String?
+  scheduledPayDate DateTime?
+  paidAt           DateTime?
+  paidAmount       Float?
+  paymentRef       String?
+  rejectNote       String?
+  waivers          LienWaiver[]
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([bidId])
+  @@index([contractorId])
+  @@map("payment_applications")
+}
+
+// California statutory lien releases (Civil Code §8132 / 8134 / 8136 / 8138).
+model LienWaiver {
+  id          String    @id @default(cuid())
+  payAppId    String
+  payApp      PaymentApplication @relation(fields: [payAppId], references: [id], onDelete: Cascade)
+  type        String    // conditional_progress, unconditional_progress, conditional_final, unconditional_final
+  amount      Float
+  throughDate DateTime?
+  fileUrl     String?
+  fileName    String?
+  status      String    @default("requested") // requested, submitted, accepted, rejected
+  submittedAt DateTime?
+  reviewedAt  DateTime?
+  note        String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([payAppId])
+  @@map("lien_waivers")
 }

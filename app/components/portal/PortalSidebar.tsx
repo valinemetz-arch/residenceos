@@ -20,6 +20,7 @@ import {
   UserCog,
   BookOpen,
   Users,
+  Landmark,
   type LucideIcon,
 } from "lucide-react";
 
@@ -41,6 +42,7 @@ const HOMEOWNER_PRIMARY: NavItem[] = [
 const HOMEOWNER_SECONDARY: NavItem[] = [
   { href: "/app/bids", label: "Bids", icon: Gavel },
   { href: "/app/budget", label: "Budget", icon: DollarSign },
+  { href: "/app/payments", label: "Payments & Draws", icon: Landmark },
   { href: "/app/assets", label: "Selections", icon: Package },
   { href: "/app/takeoffs", label: "Takeoffs", icon: FileText },
   { href: "/app/warranties", label: "Warranties", icon: ShieldCheck },
@@ -53,6 +55,7 @@ const CONTRACTOR_PRIMARY: NavItem[] = [
   { href: "/contractor", label: "My Scope", icon: LayoutDashboard, exact: true },
   { href: "/contractor/messages", label: "Messages", icon: MessageSquare },
   { href: "/contractor/bids", label: "Bids", icon: Gavel },
+  { href: "/contractor/payments", label: "Payments", icon: Landmark },
 ];
 
 const CONTRACTOR_SECONDARY: NavItem[] = [
