@@ -42,12 +42,8 @@ export async function POST(req: NextRequest) {
       where: { email: email.toLowerCase() }
     });
 
-    if (existingInvitation && existingInvitation.expiresAt > new Date()) {
-      return NextResponse.json(
-        { error: "Invitation already sent to this email" },
-        { status: 409 }
-      );
-    }
+    // Re-sending is allowed: the upsert below issues a fresh link and expiry.
+    void existingInvitation;
 
     // Generate invitation code
     const code = crypto.randomBytes(32).toString("hex");
