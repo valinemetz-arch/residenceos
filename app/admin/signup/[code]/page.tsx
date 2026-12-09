@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useParams } from "next/navigation";
 import Link from "next/link";
 import { AlertCircle, CheckCircle2, Loader } from "lucide-react";
 
@@ -10,11 +10,9 @@ interface InvitationData {
   isValid: boolean;
 }
 
-export default function AdminSignupPage({
-  params,
-}: {
-  params: { code: string };
-}) {
+export default function AdminSignupPage() {
+  // Next 15+: page params are async on the server; read the code client-side.
+  const params = useParams() as { code: string };
   const router = useRouter();
 
   const [invitationData, setInvitationData] = useState<InvitationData | null>(
@@ -94,7 +92,7 @@ export default function AdminSignupPage({
 
       setSuccess(true);
       setTimeout(() => {
-        router.push("/app/login");
+        router.push("/");
       }, 2000);
     } catch (err) {
       setError(err instanceof Error ? err.message : "An error occurred");

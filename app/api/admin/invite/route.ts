@@ -62,7 +62,7 @@ export async function POST(req: NextRequest) {
 
     // Send email
     try {
-      const inviteUrl = `${process.env.NEXTAUTH_URL || "http://localhost:3000"}/admin/signup/${code}`;
+      const inviteUrl = `${process.env.SITE_URL || req.nextUrl.origin}/admin/signup/${code}`;
       await sendAdminInvitationEmail(email, inviteUrl);
     } catch (emailError) {
       console.error("Failed to send invitation email:", emailError);
@@ -75,7 +75,8 @@ export async function POST(req: NextRequest) {
         invitation: {
           email: invitation.email,
           expiresAt: invitation.expiresAt,
-          code: invitation.code
+          code: invitation.code,
+          url: `${process.env.SITE_URL || req.nextUrl.origin}/admin/signup/${invitation.code}`
         }
       },
       { status: 201 }
