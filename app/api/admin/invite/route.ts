@@ -53,13 +53,11 @@ export async function POST(req: NextRequest) {
     const code = crypto.randomBytes(32).toString("hex");
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
 
-    const invitation = await prisma.adminInvitation.create({
-      data: {
-        email: email.toLowerCase(),
-        code,
-        invitedBy: auth.userId,
-        expiresAt
-      }
+    // An earlier invitation for this email may have expired: refresh it instead of failing on the unique email.
+    const invitation = await prisma.adminInvitation.upsert({
+      where: { email: email.toLowerCase() },
+      create: { email: email.toLowerCase(), code, invitedBy: auth.userId, expiresAt },
+      update: { code, invitedBy: auth.userId, expiresAt, usedAt: null }
     });
 
     // Send email
