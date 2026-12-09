@@ -47,6 +47,7 @@ const HOMEOWNER_SECONDARY: NavItem[] = [
   { href: "/app/takeoffs", label: "Takeoffs", icon: FileText },
   { href: "/app/warranties", label: "Warranties", icon: ShieldCheck },
   { href: "/app/project", label: "Documents", icon: FolderOpen },
+  { href: "/admin/users", label: "Users & Access", icon: Users },
   { href: "/app/account", label: "Account", icon: UserCog },
 ];
 
