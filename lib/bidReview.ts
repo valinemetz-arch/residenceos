@@ -31,7 +31,7 @@ interface ReviewResult {
   email: { subject: string; body: string };
 }
 
-const SPEC_NAME = /BID SPEC|ADDENDUM|Bid Schedules|TITLE ?24|CF-?1R|ENERGY|GENERAL NOTES|SCOPE OF WORK/i;
+const SPEC_NAME = /BID SPEC|ADDENDUM|Bid Schedules|SCHEDULE|TITLE ?24|CF-?1R|ENERGY|GENERAL NOTES|SCOPE OF WORK/i;
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://1330paseodecaballo.com";
 
 async function readPdfText(url: string, maxChars: number, maxPages = 40): Promise<string> {
