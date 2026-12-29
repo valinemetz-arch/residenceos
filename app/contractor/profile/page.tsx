@@ -6,6 +6,7 @@ import { toast } from "@/lib/toast";
 import { getAccessibleBlobUrl } from "@/lib/blob-url";
 import { upload } from "@vercel/blob/client";
 import TradeSelector from "@/app/components/admin/TradeSelector";
+import CslbCard from "@/app/components/contractor/CslbCard";
 import { PortalShell } from "@/app/components/portal/PortalShell";
 import { PortalHeader } from "@/app/components/portal/PortalHeader";
 import { useContractorAuth } from "@/app/components/portal/useContractorAuth";
@@ -133,7 +134,8 @@ export default function ContractorProfile() {
         body: JSON.stringify({ tradeIds }),
       });
       if (!response.ok) throw new Error("Failed to save trades");
-      toast.success("Success", "Your trades have been updated");
+      toast.success("Trades saved", "Your scope now includes the plans and specs for these trades.");
+      setTimeout(() => window.location.reload(), 700);
     } catch (error) {
       toast.error("Error", "Failed to save trades");
     } finally {
@@ -329,6 +331,8 @@ export default function ContractorProfile() {
               {savingTrades ? "Saving..." : "Save Trades"}
             </button>
           </div>
+
+          <CslbCard />
 
           {/* Contact Information Form */}
           <div className="card">

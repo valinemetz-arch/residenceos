@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import RequestAccess from "@/app/components/RequestAccess";
 import { useRouter } from "next/navigation";
 
 export type AuthRole = "owner" | "contractor" | "lender";
@@ -136,7 +137,7 @@ export default function AuthScreen({ defaultRole = "owner" }: { defaultRole?: Au
             {role === "contractor" ? (
               <>New to the project?{" "}<Link href="/contractor/register" className="font-medium text-[#2D5016] hover:underline">Create a contractor account</Link></>
             ) : (
-              <>Need access? Contact the owner, Vali Nemetz.</>
+              <RequestAccess role={role} />
             )}
           </div>
           <p style={{ color: "#A39E94", margin: "40px 0 0" }} className="text-center text-[11px] uppercase tracking-[0.25em]">Legacy &amp; Land Group</p>

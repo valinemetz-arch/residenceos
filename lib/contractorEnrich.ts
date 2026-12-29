@@ -112,8 +112,25 @@ export async function scrapeWebsite(website: string): Promise<WebsiteInfo | null
   const pagesText = [stripHtml(home.html).slice(0, 9000), ...extraPages.filter(Boolean).map((p) => stripHtml(p!.html).slice(0, 5000))].join("\n\n---\n\n");
   const candidates = logoCandidates(home.html, base);
 
-  const client = getAnthropicClient();
-  const msg = await client.messages.create({
+  // Basic details straight from the page, used if the AI extraction is unavailable.
+  const basic = (): WebsiteInfo => {
+    const meta = (n: string) => home.html.match(new RegExp(`<meta[^>]+(?:name|property)=["']${n}["'][^>]*content=["']([^"']+)["']`, "i"))?.[1];
+    const tel = home.html.match(/href=["']tel:([^"']+)["']/i)?.[1];
+    const mail = home.html.match(/href=["']mailto:([^"'?]+)/i)?.[1];
+    const lic = pagesText.match(/(?:lic(?:ense)?|cslb)[^0-9]{0,15}(\d{6,8})/i)?.[1];
+    return {
+      companyName: meta("og:site_name") || home.html.match(/<title[^>]*>([^<|–-]+)/i)?.[1]?.trim(),
+      description: meta("description") || meta("og:description"),
+      phone: tel ? decodeURIComponent(tel) : undefined,
+      email: mail,
+      licenseNumber: lic,
+      logoUrl: candidates[0],
+    };
+  };
+  let msg;
+  try {
+    const client = getAnthropicClient();
+    msg = await client.messages.create({
     model: CLAUDE_MODEL,
     max_tokens: 1200,
     messages: [
@@ -133,6 +150,10 @@ ${pagesText}`,
       },
     ],
   });
+  } catch (e) {
+    console.error("website AI extraction unavailable, using basic details", e instanceof Error ? e.message : e);
+    return basic();
+  }
   const text = msg.content[0]?.type === "text" ? msg.content[0].text : "{}";
   try {
     const info = parseJsonResponse<WebsiteInfo>(text);
@@ -141,7 +162,7 @@ ${pagesText}`,
     if (info.licenseNumber) info.licenseNumber = String(info.licenseNumber).replace(/\D/g, "") || undefined;
     return info;
   } catch {
-    return { logoUrl: candidates[0] };
+    return basic();
   }
 }
 

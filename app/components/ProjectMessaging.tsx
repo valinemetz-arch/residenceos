@@ -25,6 +25,8 @@ interface ProjectMessagingProps {
   contractorId?: string;
   /** Homeowners can read every thread but not post (per the design handoff). */
   readOnly?: boolean;
+  /** Shown above the box so the sender knows who gets the message. */
+  recipientLabel?: string;
 }
 
 export default function ProjectMessaging({
@@ -32,6 +34,7 @@ export default function ProjectMessaging({
   viewerType = "contractor",
   contractorId,
   readOnly = false,
+  recipientLabel,
 }: ProjectMessagingProps) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(true);
@@ -52,7 +55,9 @@ export default function ProjectMessaging({
       const response = await fetch(`/api/messages?${params}`);
       if (response.ok) {
         const data = await response.json();
-        setMessages(data.data || []);
+        const all: Message[] = data.data || [];
+        // Owner view of one sub's thread: only that sub's messages and replies to them.
+        setMessages(viewerType === "owner" && contractorId ? all.filter((m) => m.contractorId === contractorId) : all);
       }
     } catch (error) {
       console.error("Failed to load messages:", error);
@@ -119,7 +124,7 @@ export default function ProjectMessaging({
                   <div style={{ fontSize: 12, fontWeight: 600, color: "var(--color-accent-700)", marginBottom: 3 }}>
                     {msg.senderName || (msg.senderType === "contractor" ? msg.contractor?.companyName : "Owner") || "Unknown"}
                   </div>
-                  <div style={{ fontSize: 14, lineHeight: 1.5 }}>{msg.message}</div>
+                  <div style={{ fontSize: 14, lineHeight: 1.5, whiteSpace: "pre-wrap" }}>{msg.message}</div>
                   <div style={{ fontSize: 11, color: "var(--color-neutral-600)", marginTop: 4 }}>
                     {new Date(msg.createdAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
                   </div>
@@ -136,17 +141,25 @@ export default function ProjectMessaging({
             You have view-only access to this thread.
           </p>
         ) : (
-          <form onSubmit={handleSendMessage} style={{ display: "flex", gap: 8 }}>
-            <input
-              type="text"
+          <form onSubmit={handleSendMessage} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <div style={{ fontSize: 13, fontWeight: 600 }}>
+              To: {recipientLabel || (viewerType === "owner" ? "this contractor" : "Vali Nemetz (Owner)")}
+              <span className="card-meta" style={{ fontWeight: 400 }}> · private – {viewerType === "owner" ? "only this contractor sees it; they get an email" : "only you and the owner see it; she gets an email and you're emailed when she replies"}</span>
+            </div>
+            <textarea
               value={newMessage}
               onChange={(e) => setNewMessage(e.target.value)}
-              placeholder="Message the GC…"
-              style={{ flex: 1 }}
+              onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); (e.currentTarget.form as HTMLFormElement)?.requestSubmit(); } }}
+              placeholder={viewerType === "owner" ? "Write your reply…" : "Type your question for the owner…"}
+              rows={4}
+              style={{ width: "100%", minHeight: 110, padding: "12px 14px", fontSize: 15, lineHeight: 1.5, border: "2px solid var(--color-accent-500, #8BA06A)", borderRadius: 10, resize: "vertical", background: "var(--background, #fff)", color: "var(--foreground, #1F1F1F)" }}
             />
-            <button type="submit" className="btn btn-primary" disabled={sending || !newMessage.trim()}>
-              {sending ? <Loader2 size={16} className="animate-spin" /> : "Send"}
-            </button>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+              <span className="card-meta" style={{ fontSize: 12 }}>Ctrl/⌘ + Enter to send</span>
+              <button type="submit" className="btn btn-primary" disabled={sending || !newMessage.trim()} style={{ minWidth: 120, justifyContent: "center" }}>
+                {sending ? <Loader2 size={16} className="animate-spin" /> : "Send message"}
+              </button>
+            </div>
           </form>
         )}
       </div>

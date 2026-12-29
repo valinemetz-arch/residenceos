@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { CLAUDE_MODEL, parseJsonResponse } from "@/lib/ai";
 import { contractorDocumentWhere } from "@/lib/contractorDocs";
 import { notifyOwners } from "@/lib/email";
+import { notifySubOfReview } from "@/lib/bidReviewShare";
 
 // BID REVIEW: every bid that comes in (portal, or recorded by the owner) is
 // checked against the trade's bid spec, addenda, spec schedules, budget and
@@ -30,7 +31,7 @@ interface ReviewResult {
   email: { subject: string; body: string };
 }
 
-const SPEC_NAME = /BID SPEC|ADDENDUM|Bid Schedules/i;
+const SPEC_NAME = /BID SPEC|ADDENDUM|Bid Schedules|TITLE ?24|CF-?1R|ENERGY|GENERAL NOTES|SCOPE OF WORK/i;
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://1330paseodecaballo.com";
 
 async function readPdfText(url: string, maxChars: number, maxPages = 40): Promise<string> {
@@ -93,7 +94,7 @@ export async function runBidReview(bidId: string, opts: { notify?: boolean } = {
       .filter((d) => SPEC_NAME.test(d.name) && /pdf/i.test(d.fileType || d.fileName || ""));
     // De-duplicate copies of the same spec (same name prefix) – keep newest.
     const seen = new Set<string>();
-    const specs = specDocs.filter((d) => { const k = d.name.slice(0, 60); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 5);
+    const specs = specDocs.filter((d) => { const k = d.name.slice(0, 60); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 7);
 
     let specText = "";
     for (const d of specs) {
@@ -144,6 +145,7 @@ OWNER'S BID REQUIREMENTS (bid specs, addenda, schedules):${specText || "\n(no bi
 
 THE SUBCONTRACTOR'S BID DOCUMENT(S):${bidText || "\n(no bid document attached – only the amount and notes above)"}
 
+Also check the bid against the approved plans' notes and the California Title 24 energy compliance requirements (CF1R / mandatory measures) in the documents for this trade – e.g. insulation R-values, HERS-verified items, glazing U-factor/SHGC, duct sealing, lighting controls, water heating – and flag any that apply to this trade and the bid does not cover.
 Check at least: every scope line and bid-form line in the spec (priced? included? excluded?); every addendum item; exclusions and "by others"; allowances (amount and what they cover); quantities vs. the plans/takeoff; specified products, grades, finishes vs. substitutions; code/inspection/testing/permit responsibilities; materials-only vs. installed; schedule/lead times; bid validity, payment terms, escalation clauses; license/insurance; price vs. budget and vs. other bids (an outlier low price usually means missing scope).
 
 Return ONLY JSON:
@@ -193,6 +195,7 @@ Red = would change cost, compliance, or award. Yellow = needs confirmation. Orde
          <p><a href="${APP_URL}/app/bids" style="background:#2d2d2d;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px;display:inline-block;">Open Bids</a></p>`
       );
     }
+    if (opts.notify !== false) await notifySubOfReview(bidId).catch((e) => console.error("sub review email", e));
     return saved;
   } catch (e) {
     console.error("Bid review failed", bidId, e);

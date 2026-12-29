@@ -332,6 +332,7 @@ model Photo {
   id            String    @id @default(cuid())
   url           String
   caption       String?
+  tradeRefId    String?   // reference image shown to this trade in the contractor portal
   takeDate      DateTime  @default(now())
   constructionPhase String? // Foundation, Framing, Roof, etc
   
@@ -526,6 +527,8 @@ model Project {
   budget        Float?
   startDate     DateTime?
   endDate       DateTime?
+  bidDueDate    DateTime? // bids due (contractor landing page)
+  timelineNotes String?   // build timeline summary shown to bidders
   status        String    @default("active") // active, closed, archived
 
   // Site Info (Owner Dashboard / Contractor Portal "Project" tab)
@@ -590,6 +593,7 @@ model ProjectContact {
 model Trade {
   id            String    @id @default(cuid())
   name          String    @unique // Plumbing, Electrical, HVAC, etc.
+  expectedStart String? // e.g. "May 2027" – shown to bidders; seeds the build schedule
   description   String?
 
   // Relations
@@ -829,6 +833,7 @@ model Bid {
   includesInstallation Boolean? // whether this bid amount includes installation labor
   lineItems     Json?     // priced answers to the owner's bid form: [{label, unit, price, excluded, note}]
   installEstimate      String?  // free-text time estimate, e.g. "2 days", "16-20 hrs"
+  workingDays   Int?      // working days the sub needs on site (drives the build schedule)
   status        String    @default("pending") // pending, approved, rejected, withdrawn
   submittedAt   DateTime?
 

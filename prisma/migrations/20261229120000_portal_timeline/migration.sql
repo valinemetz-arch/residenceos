@@ -1,0 +1,6 @@
+ALTER TABLE "projects" ADD COLUMN IF NOT EXISTS "bidDueDate" TIMESTAMP(3);
+ALTER TABLE "projects" ADD COLUMN IF NOT EXISTS "timelineNotes" TEXT;
+ALTER TABLE "trades" ADD COLUMN IF NOT EXISTS "expectedStart" TEXT;
+ALTER TABLE "bids" ADD COLUMN IF NOT EXISTS "workingDays" INTEGER;
+ALTER TABLE "photos" ADD COLUMN IF NOT EXISTS "tradeRefId" TEXT;
+CREATE INDEX IF NOT EXISTS "photos_tradeRefId_idx" ON "photos"("tradeRefId");

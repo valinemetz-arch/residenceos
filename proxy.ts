@@ -141,6 +141,7 @@ const PUBLIC_ANY = [
   /^auth\/(login|logout|change-password)$/, // change-password checks the token + current password itself
   /^auth\/contractor\/(login|signup|me)$/,
   /^admin\/signup$/,
+  /^access-request$/, // login-page "contact Vali for access" form (rate-limited in the handler)
   /^admin\/invitations\/[^/]+$/,
   /^webhooks\/docusign$/,
   /^cron\//,
@@ -166,7 +167,7 @@ const OWNER_ONLY_GET = [
 // but never delete or edit one.
 const CONTRACTOR_POSTS = [
   /^bids$/,
-  /^contractor\/(trades|track-access|extract-info|enrich)$/,
+  /^contractor\/(trades|track-access|extract-info|enrich|verify-license)$/,
   /^documents$/,
   /^photos$/,
   /^upload$/,

@@ -69,6 +69,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const { projectId, tradeId, notes, includesInstallation, installEstimate } = body;
+    const workingDays = Number.isFinite(Number(body.workingDays)) && Number(body.workingDays) > 0 ? Math.round(Number(body.workingDays)) : null;
     const lineItems = cleanLineItems(body.lineItems);
     const amount = body.amount ? Number(body.amount) : lineItems ? lineTotal(lineItems) : 0;
 
@@ -108,6 +109,7 @@ export async function POST(req: NextRequest) {
         notes: notes || null,
         includesInstallation: includesInstallation ?? null,
         installEstimate: installEstimate || null,
+        workingDays,
         submittedAt: new Date(),
         status: "pending",
       },

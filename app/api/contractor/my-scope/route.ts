@@ -5,80 +5,71 @@ import { effectiveTradeIds } from "@/lib/contractorTrades";
 import { contractorDocumentWhere } from "@/lib/contractorDocs";
 
 // Everything a subcontractor needs for their trade(s), and nothing else:
-// selections/specs, confirmed takeoff quantities, plans & spec documents,
-// and inspiration photos for their trade or the rooms they're working in.
-
-// Inspiration topics per trade (matched against photo captions / room names).
-const TOPICS: [RegExp, string[]][] = [
-  [/appliance/i, ["kitchen", "pantry", "laundry", "outdoor kitchen", "bbq"]],
-  [/cabinet/i, ["cabinet", "kitchen", "pantry", "laundry", "mud room", "bath", "closet", "office"]],
-  [/countertop/i, ["kitchen", "island", "bath", "pantry", "laundry", "wet bar"]],
-  [/tile|waterproof/i, ["bath", "shower", "backsplash", "laundry", "kitchen", "tile"]],
-  [/plumbing/i, ["bath", "shower", "kitchen", "laundry", "outdoor shower"]],
-  [/flooring/i, ["living", "kitchen", "dining", "bedroom", "entry", "floor"]],
-  [/finish carpentry|interior door|drywall|painting/i, ["doors & trim", "wood ceiling", "entry", "hall", "closet", "stairs", "office", "living", "beam", "paneling"]],
-  [/fireplace|stone|masonry/i, ["fireplace", "stone", "exterior"]],
-  [/roof|stucco|exterior|window|garage door|gutter|metalwork|structural/i, ["exterior", "garage", "front entry", "windows", "glass doors", "siding", "color board"]],
-  [/landscape|irrigation|fenc|flatwork|retaining|grading|underground/i, ["landscape", "pool & yard", "gravel", "terrace", "path", "garden", "rocks", "outdoor"]],
-  [/pool|spa/i, ["pool", "hot tub", "spa", "lounge", "terrace"]],
-  [/deck|railing|patio cover|pergola|outdoor kitchen/i, ["outdoor living", "covered deck", "deck", "pergola", "bbq", "lounge"]],
-  [/electrical|low voltage|audio|security|solar|lighting|hvac|insulation|sprinkler|framing|foundation/i, ["exterior", "great room", "living", "kitchen"]],
-  [/glass|mirror|shower door/i, ["bath", "shower", "mirror"]],
-  [/window covering/i, ["living", "bedroom", "great room", "windows"]],
-];
-
+// project overview (location, bid deadline, timeline, their trade's start),
+// selections/specs, confirmed takeoff quantities, plans & specs grouped by
+// trade, the owner's reference images for their trade, and a bid checklist.
+// (Pinterest/Instagram inspiration photos are owner-only and never shown.)
 export async function GET(req: NextRequest) {
   const contractorId = await getContractorId(req);
   if (!contractorId) return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
 
   // A general contractor sees every trade's scope (see lib/contractorTrades.ts).
   const { tradeIds, myTrades, isGeneralContractor } = await effectiveTradeIds(contractorId);
-  const tradeNames = isGeneralContractor
-    ? (await prisma.trade.findMany({ select: { name: true } })).map((t) => t.name)
-    : myTrades.map((t) => t.name);
+
   const grants = tradeIds.length ? await prisma.tradeResourceAccess.findMany({ where: { tradeId: { in: tradeIds } } }) : [];
   const granted = (type: string) => grants.filter((g) => g.resourceType === type).map((g) => g.resourceId);
-
   const docScope = await contractorDocumentWhere(tradeIds, contractorId);
-  const [assets, takeoff, documents, photos, house] = await Promise.all([
+
+  const [assets, takeoff, documents, refImages, house, tradeInfo, me, myBids] = await Promise.all([
     prisma.asset.findMany({
       where: { OR: [{ tradeId: { in: tradeIds } }, { id: { in: granted("asset") } }] },
       select: { id: true, name: true, manufacturer: true, model: true, finish: true, size: true, notes: true, manualUrl: true, trade: { select: { name: true } }, space: { select: { id: true, name: true } }, documents: { select: { id: true, name: true, fileUrl: true } } },
       orderBy: [{ space: { name: "asc" } }, { name: "asc" }],
     }),
     prisma.takeoffItem.findMany({ where: { tradeId: { in: tradeIds }, status: "confirmed" }, select: { id: true, description: true, quantity: true, unit: true, trade: { select: { name: true } } } }),
-    prisma.document.findMany({
-      where: docScope.where,
-      select: { id: true, name: true, type: true, fileUrl: true, tradeId: true },
-      orderBy: { name: "asc" },
-    }),
-    prisma.photo.findMany({ where: { OR: [{ caption: { startsWith: "Inspiration" } }, { caption: { startsWith: "Pinterest" } }, { caption: { startsWith: "Instagram" } }] }, select: { id: true, url: true, caption: true, space: { select: { name: true } } } }),
-    prisma.project.findFirst({ where: { status: "active" }, orderBy: { createdAt: "asc" }, select: { id: true, name: true, address: true, phase: true, gateCode: true } }),
+    prisma.document.findMany({ where: docScope.where, select: { id: true, name: true, type: true, fileUrl: true, tradeId: true }, orderBy: { name: "asc" } }),
+    tradeIds.length ? prisma.photo.findMany({ where: { tradeRefId: { in: tradeIds } }, select: { id: true, url: true, caption: true, tradeRefId: true }, orderBy: { createdAt: "asc" } }) : Promise.resolve([]),
+    prisma.project.findFirst({ where: { status: "active" }, orderBy: { createdAt: "asc" }, select: { id: true, name: true, address: true, phase: true, gateCode: true, description: true, bidDueDate: true, startDate: true, endDate: true, timelineNotes: true } }),
+    prisma.trade.findMany({ where: { id: { in: myTrades.map((t) => t.id) } }, select: { id: true, name: true, expectedStart: true } }),
+    prisma.contractor.findUnique({ where: { id: contractorId }, select: { licenseNumber: true, licenseStatus: true, licenseVerifiedAt: true, licenseExpiry: true, insuranceDocument: true, insuranceExpiry: true, profileData: true } }),
+    prisma.bid.findMany({ where: { contractorId }, select: { id: true, tradeId: true, status: true, amount: true, workingDays: true, submittedAt: true } }),
   ]);
 
-  const words = new Set<string>();
-  for (const n of tradeNames) for (const [re, ws] of TOPICS) if (re.test(n)) ws.forEach((w) => words.add(w));
-  const rooms = new Set(assets.map((a) => a.space?.name?.toLowerCase()).filter(Boolean) as string[]);
-  const inspiration = photos
-    .filter((p) => {
-      const c = (p.caption || "").toLowerCase();
-      const room = p.space?.name?.toLowerCase();
-      return [...words].some((w) => c.includes(w)) || (room && rooms.has(room) && [...words].some((w) => room.includes(w)));
-    })
-    .slice(0, 80);
+  const grantedDocs = new Set(granted("document"));
+  const docTrade = (d: { id: string; tradeId: string | null }) => {
+    if (d.tradeId && tradeIds.includes(d.tradeId)) return [d.tradeId];
+    return grants.filter((g) => g.resourceType === "document" && g.resourceId === d.id).map((g) => g.tradeId);
+  };
+  // One group per trade the sub bids: plans & specs for that trade only.
+  const byTrade = myTrades.map((t) => ({
+    tradeId: t.id,
+    trade: t.name,
+    docs: documents.filter((d) => docTrade(d).includes(t.id)),
+  }));
+  const general = documents.filter((d) => !d.tradeId && !grantedDocs.has(d.id));
+  const cslb = ((me?.profileData as Record<string, unknown> | null)?.cslb || null) as Record<string, unknown> | null;
 
   return NextResponse.json({
     success: true,
     data: {
-      trades: myTrades.map((t) => ({ id: t.id, name: t.name })),
+      trades: tradeInfo.map((t) => ({ id: t.id, name: t.name, expectedStart: t.expectedStart })),
       isGeneralContractor,
       house,
       assets,
       takeoff,
+      docsByTrade: byTrade,
+      generalPlans: general.filter((d) => d.type === "plan"),
+      generalDocs: general.filter((d) => d.type !== "plan"),
+      // kept for older clients
       plans: documents.filter((d) => d.type === "plan"),
-      specs: documents.filter((d) => d.type !== "plan" && ((d.tradeId && tradeIds.includes(d.tradeId)) || granted("document").includes(d.id))),
+      specs: documents.filter((d) => d.type !== "plan" && ((d.tradeId && tradeIds.includes(d.tradeId)) || grantedDocs.has(d.id))),
       otherDocs: documents.filter((d) => d.type !== "plan" && !d.tradeId),
-      inspiration,
+      referenceImages: refImages,
+      checklist: {
+        license: { number: me?.licenseNumber || null, status: me?.licenseStatus || null, verifiedAt: me?.licenseVerifiedAt || null, expiry: me?.licenseExpiry || null, cslb },
+        insurance: { onFile: !!me?.insuranceDocument, expiry: me?.insuranceExpiry || null },
+        bids: myBids,
+      },
     },
   });
 }

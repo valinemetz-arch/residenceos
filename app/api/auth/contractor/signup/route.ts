@@ -2,6 +2,7 @@ import { NextRequest, NextResponse, after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { hashPassword } from "@/lib/auth";
 import { enrichContractor } from "@/lib/contractorEnrich";
+import { verifyContractorLicenses } from "@/lib/cslb";
 
 // Leaves room for the background website + CSLB profile build after signup.
 export const maxDuration = 60;
@@ -79,6 +80,7 @@ export async function POST(req: NextRequest) {
       after(async () => {
         try {
           await enrichContractor(contractor.id);
+          await verifyContractorLicenses([contractor.id]).catch((e) => console.error("CSLB check failed", e));
         } catch (e) {
           console.error("Contractor profile enrichment failed:", e);
         }

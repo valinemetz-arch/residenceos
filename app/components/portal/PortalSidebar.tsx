@@ -23,6 +23,7 @@ import {
   Landmark,
   LogOut,
   type LucideIcon,
+  CalendarRange,
 } from "lucide-react";
 
 interface NavItem {
@@ -42,6 +43,8 @@ const HOMEOWNER_PRIMARY: NavItem[] = [
 
 const HOMEOWNER_SECONDARY: NavItem[] = [
   { href: "/app/bids", label: "Bids", icon: Gavel },
+  { href: "/app/portal-setup", label: "Bid Portal Setup", icon: Settings2 },
+  { href: "/app/schedule", label: "Build Schedule", icon: CalendarRange },
   { href: "/app/budget", label: "Budget", icon: DollarSign },
   { href: "/app/payments", label: "Payments & Draws", icon: Landmark },
   { href: "/app/assets", label: "Selections", icon: Package },

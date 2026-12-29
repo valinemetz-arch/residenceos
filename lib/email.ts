@@ -287,3 +287,14 @@ export async function sendAwardEmail(to: string, companyName: string, tradeName:
     console.error("Failed to send award email:", error);
   }
 }
+
+/** Send a one-off HTML email (portal notifications to a sub). */
+export async function sendPlainEmail(to: string, subject: string, html: string) {
+  try {
+    await transporter.sendMail({ from: FROM_EMAIL, to, subject, html });
+    return true;
+  } catch (error) {
+    console.error("sendPlainEmail failed", error);
+    return false;
+  }
+}

@@ -48,7 +48,7 @@ export default function OwnerMessages({ projectId }: { projectId: string }) {
         ))}
       </div>
       <div style={{ flex: "3 1 340px", minWidth: 0, minHeight: 360 }}>
-        {sel ? <ProjectMessaging key={sel} projectId={projectId} viewerType="owner" contractorId={sel} /> : <p className="card-meta">Select a conversation.</p>}
+        {sel ? <ProjectMessaging key={sel} projectId={projectId} viewerType="owner" contractorId={sel} recipientLabel={threads.find((t) => t.id === sel)?.name} /> : <p className="card-meta">Select a conversation.</p>}
       </div>
     </div>
   );
