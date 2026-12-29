@@ -136,14 +136,21 @@ export default function ContractorHome() {
     </>
   );
 
+  // Right under the rendering: what the job is and where.
+  const jobDescription = (
+    <div className="card" style={{ marginBottom: 18 }}>
+      <h2 style={{ marginBottom: 8 }}>Job description</h2>
+      <div style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 17, fontWeight: 600, marginBottom: 8 }}><MapPin size={20} style={{ flexShrink: 0, marginTop: 2 }} /> {address}</div>
+      <p style={{ margin: 0, fontSize: 16, lineHeight: 1.6 }}>{h?.description || "New custom home and detached guest house (ADU) in San Luis Obispo."}</p>
+      {h?.timelineNotes && <p className="card-meta" style={{ margin: "10px 0 0", whiteSpace: "pre-wrap", fontSize: 15 }}>{h.timelineNotes}</p>}
+    </div>
+  );
+
   const location = (
     <div className="card">
-      <h2 style={{ marginBottom: 6 }}>The job</h2>
-      <p style={{ margin: "0 0 10px", fontSize: 16, lineHeight: 1.55 }}>{h?.description || "New custom home and guest house (ADU) in San Luis Obispo."}</p>
-      <div style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 16, marginBottom: 8 }}><MapPin size={18} /> {address}</div>
+      <h2 style={{ marginBottom: 8 }}>Map &amp; directions</h2>
       <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`} target="_blank" rel="noreferrer" style={{ ...bigBtn, background: "transparent", color: "#2D5016", border: "2px solid #2D5016", padding: "10px 16px", marginBottom: 12 }}>Get directions</a>
-      <iframe title="Map" src={`https://maps.google.com/maps?q=${encodeURIComponent(address)}&z=14&output=embed`} style={{ width: "100%", height: 260, border: 0, borderRadius: 10 }} loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
-      {h?.timelineNotes && <p className="card-meta" style={{ marginTop: 10, whiteSpace: "pre-wrap", fontSize: 14 }}>{h.timelineNotes}</p>}
+      <iframe title="Map" src={`https://maps.google.com/maps?q=${encodeURIComponent(address)}&z=14&output=embed`} style={{ width: "100%", height: 280, border: 0, borderRadius: 10 }} loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
     </div>
   );
 
@@ -168,6 +175,8 @@ export default function ContractorHome() {
           <div style={{ fontFamily: "var(--font-heading)", fontSize: 30, lineHeight: 1.1, color: "#fff" }}>{onJob ? `You're on the job – ${scope!.awards.map((a) => a.trade).join(", ")}` : `Nemetz Residence – ${tradeLabel}`}</div>
         </div>
       </div>
+
+      {jobDescription}
 
       {!scope ? (
         <div className="flex items-center justify-center py-12"><Loader2 className="h-6 w-6 animate-spin" /></div>
@@ -277,9 +286,9 @@ export default function ContractorHome() {
           <Link href="/contractor/messages" style={big}><MessageSquare size={24} /> <span><strong>Have a question?</strong> <span className="card-meta" style={{ fontSize: 15 }}>Send the owner a message</span></span></Link>
 
           {plans}
-          {location}
           {extras}
           <details className="card"><summary style={{ cursor: "pointer", fontWeight: 700, fontSize: 17 }}>Bid another trade</summary><div style={{ marginTop: 10 }}><ContractorTradesCard /></div></details>
+          {location}
         </div>
       )}
 
