@@ -21,6 +21,7 @@ import {
   BookOpen,
   Users,
   Landmark,
+  LogOut,
   type LucideIcon,
 } from "lucide-react";
 
@@ -76,6 +77,12 @@ export function PortalSidebar({ role, identityName, trade }: PortalSidebarProps)
   const isContractor = role === "contractor";
   const primary = isContractor ? CONTRACTOR_PRIMARY : HOMEOWNER_PRIMARY;
   const secondary = isContractor ? CONTRACTOR_SECONDARY : HOMEOWNER_SECONDARY;
+
+  const handleSignOut = async () => {
+    try { localStorage.removeItem("token"); localStorage.removeItem("user"); } catch {}
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    window.location.href = isContractor ? "/contractor/login" : "/";
+  };
 
   const isActive = (item: NavItem) =>
     item.exact ? pathname === item.href : pathname.startsWith(item.href);
@@ -135,6 +142,17 @@ export function PortalSidebar({ role, identityName, trade }: PortalSidebarProps)
             View only
           </span>
         ) : null}
+        <button
+          type="button"
+          onClick={handleSignOut}
+          style={{
+            marginTop: 12, display: "flex", alignItems: "center", gap: 8, width: "100%",
+            padding: "8px 10px", border: "1px solid var(--color-divider)", borderRadius: 8,
+            background: "transparent", color: "inherit", fontSize: 13, cursor: "pointer",
+          }}
+        >
+          <LogOut size={15} strokeWidth={1.8} /> Sign out
+        </button>
       </div>
     </div>
   );
