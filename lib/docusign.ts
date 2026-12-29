@@ -364,3 +364,46 @@ export async function sendDocumentForSignature(opts: {
   const data = (await res.json()) as { envelopeId: string; status: string };
   return { envelopeId: data.envelopeId, status: data.status };
 }
+
+/** Send a PDF (e.g. a CSLB statutory lien release) for signature with prefilled, locked text placed by anchor strings. */
+export async function sendPdfForSignature(opts: {
+  pdfBase64: string;
+  fileName: string;
+  emailSubject: string;
+  signer: { email: string; name: string };
+  textTabs: { anchor: string; value: string }[];
+  signAnchor: string;
+  titleAnchor?: string;
+  dateAnchor?: string;
+}): Promise<{ envelopeId: string; status: string }> {
+  const accessToken = await getAccessToken();
+  const accountId = process.env.DOCUSIGN_ACCOUNT_ID;
+  if (!accountId) throw new Error("Missing DocuSign account ID");
+  const body = {
+    emailSubject: opts.emailSubject.slice(0, 100),
+    status: "sent",
+    documents: [{ documentBase64: opts.pdfBase64, name: opts.fileName.slice(0, 100), fileExtension: "pdf", documentId: "1" }],
+    recipients: {
+      signers: [{
+        email: opts.signer.email,
+        name: opts.signer.name,
+        recipientId: "1",
+        routingOrder: "1",
+        tabs: {
+          textTabs: opts.textTabs.map((t, i) => ({ tabLabel: `prefill_${i}`, anchorString: t.anchor, anchorUnits: "pixels", anchorXOffset: String(Math.max(110, t.anchor.length * 6.5)), anchorYOffset: "-3", value: t.value, locked: "true", font: "helvetica", fontSize: "size10", width: "330", anchorIgnoreIfNotPresent: "true" })),
+          signHereTabs: [{ anchorString: opts.signAnchor, anchorUnits: "pixels", anchorXOffset: "140", anchorYOffset: "-12" }],
+          ...(opts.titleAnchor ? { titleTabs: [{ anchorString: opts.titleAnchor, anchorUnits: "pixels", anchorXOffset: "120", anchorYOffset: "-3", anchorIgnoreIfNotPresent: "true" }] } : {}),
+          ...(opts.dateAnchor ? { dateSignedTabs: [{ anchorString: opts.dateAnchor, anchorUnits: "pixels", anchorXOffset: "120", anchorYOffset: "-3", anchorIgnoreIfNotPresent: "true" }] } : {}),
+        },
+      }],
+    },
+  };
+  const res = await fetch(`${DOCUSIGN_API_BASE}/accounts/${accountId}/envelopes`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`DocuSign envelope failed: ${(await res.text()).slice(0, 300)}`);
+  const data = (await res.json()) as { envelopeId: string; status: string };
+  return { envelopeId: data.envelopeId, status: data.status };
+}

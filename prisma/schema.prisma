@@ -913,6 +913,11 @@ model Message {
   senderType    String    // "contractor" or "owner"
   senderName    String?   // Name of sender
   message       String    // Message content
+  subject         String?
+  toType          String?   // owner | gc | trade | contractor | all
+  toTradeId       String?
+  toContractorIds String[]  @default([])
+  parentId        String?   // first message of the conversation
 
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
@@ -950,6 +955,7 @@ model ChangeOrder {
   // Documentation
   documents     Document[]
   notes         String?
+  submittedByContractorId String? // sub who priced this change in the portal
 
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
@@ -1081,4 +1087,25 @@ model LienWaiver {
 
   @@index([payAppId])
   @@map("lien_waivers")
+}
+
+// Lien releases a sub sends to their own suppliers/lower-tier subs from the
+// Payments tab (DocuSign) or downloads to have signed.
+model SupplierWaiver {
+  id            String    @id @default(cuid())
+  contractorId  String
+  payAppId      String?
+  type          String    // conditional_progress, unconditional_progress, conditional_final, unconditional_final
+  supplierName  String
+  supplierEmail String?
+  amount        Float?
+  throughDate   DateTime?
+  envelopeId    String?
+  status        String    @default("draft") // draft, sent, completed, declined, uploaded
+  fileUrl       String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([contractorId])
+  @@map("supplier_waivers")
 }

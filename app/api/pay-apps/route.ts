@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { hasWriteAccess } from "@/lib/apiAuth";
 import { getContractorId } from "@/lib/contractorSession";
 import { getLenderViewer } from "@/lib/lenderAuth";
+import { notifyOwners } from "@/lib/email";
 import { checkPayApp, contractPosition, RETENTION_PCT, scheduledPayDate } from "@/lib/payControl";
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -78,5 +79,11 @@ export async function POST(req: NextRequest) {
   if (typeof b.waiverUrl === "string" && b.waiverUrl.includes(OWNER_PREFIX)) {
     await prisma.lienWaiver.updateMany({ where: { payAppId: app.id }, data: { fileUrl: b.waiverUrl, fileName: b.waiverName ? String(b.waiverName).slice(0, 200) : null, status: "submitted", submittedAt: new Date() } });
   }
+  const site = process.env.SITE_URL || req.nextUrl.origin;
+  const sub = await prisma.contractor.findUnique({ where: { id: contractorId }, select: { companyName: true } });
+  notifyOwners(
+    `Invoice received: ${sub?.companyName} – ${pos.bid.trade?.name || ""} – ${netAmount.toLocaleString("en-US", { style: "currency", currency: "USD" })}`,
+    `<h2>New invoice / payment request #${number}</h2><p><strong>${sub?.companyName}</strong> – ${pos.bid.trade?.name || ""}</p><p>Net due: <strong>${netAmount.toLocaleString("en-US", { style: "currency", currency: "USD" })}</strong>${app.invoiceNumber ? " · invoice " + app.invoiceNumber : ""}</p><p>Scheduled pay date: ${app.scheduledPayDate ? new Date(app.scheduledPayDate).toLocaleDateString() : "—"}</p><p><a href="${site}/app/payments" style="background:#2D5016;color:#fff;padding:10px 18px;text-decoration:none;border-radius:6px;display:inline-block;">Review &amp; pay</a></p>`
+  ).catch((e) => console.error("invoice email", e));
   return NextResponse.json({ data: app }, { status: 201 });
 }

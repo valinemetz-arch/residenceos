@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getContractorId } from "@/lib/contractorSession";
 import { effectiveTradeIds } from "@/lib/contractorTrades";
 import { contractorDocumentWhere } from "@/lib/contractorDocs";
+import { buildSchedule } from "@/lib/schedule";
 
 // Everything a subcontractor needs for their trade(s), and nothing else:
 // project overview (location, bid deadline, timeline, their trade's start),
@@ -32,8 +33,10 @@ export async function GET(req: NextRequest) {
     prisma.project.findFirst({ where: { status: "active" }, orderBy: { createdAt: "asc" }, select: { id: true, name: true, address: true, phase: true, gateCode: true, description: true, bidDueDate: true, startDate: true, endDate: true, timelineNotes: true } }),
     prisma.trade.findMany({ where: { id: { in: myTrades.map((t) => t.id) } }, select: { id: true, name: true, expectedStart: true } }),
     prisma.contractor.findUnique({ where: { id: contractorId }, select: { licenseNumber: true, licenseStatus: true, licenseVerifiedAt: true, licenseExpiry: true, insuranceDocument: true, insuranceExpiry: true, profileData: true } }),
-    prisma.bid.findMany({ where: { contractorId }, select: { id: true, tradeId: true, status: true, amount: true, workingDays: true, submittedAt: true } }),
+    prisma.bid.findMany({ where: { contractorId }, select: { id: true, tradeId: true, status: true, amount: true, workingDays: true, submittedAt: true, trade: { select: { name: true } }, documents: { select: { id: true, name: true } }, contract: { select: { id: true, status: true, signedAt: true } } } }),
   ]);
+  const awardedBids = myBids.filter((b) => b.status === "approved");
+  const schedule = awardedBids.length ? await buildSchedule() : null;
 
   const grantedDocs = new Set(granted("document"));
   const docTrade = (d: { id: string; tradeId: string | null }) => {
@@ -54,7 +57,8 @@ export async function GET(req: NextRequest) {
     data: {
       trades: tradeInfo.map((t) => ({ id: t.id, name: t.name, expectedStart: t.expectedStart })),
       isGeneralContractor,
-      house,
+      // the gate code is only given to subs who are on the job
+      house: house && { ...house, gateCode: awardedBids.length ? house.gateCode : null },
       assets,
       takeoff,
       docsByTrade: byTrade,
@@ -68,8 +72,18 @@ export async function GET(req: NextRequest) {
       checklist: {
         license: { number: me?.licenseNumber || null, status: me?.licenseStatus || null, verifiedAt: me?.licenseVerifiedAt || null, expiry: me?.licenseExpiry || null, cslb },
         insurance: { onFile: !!me?.insuranceDocument, expiry: me?.insuranceExpiry || null },
-        bids: myBids,
+        bids: myBids.map(({ trade: _t, documents: _d, contract: _c, ...b }) => b),
       },
+      // Once a bid is awarded the portal switches to "on the job" mode.
+      awards: awardedBids.map((b) => {
+        const row = schedule?.rows.find((r) => r.tradeId === b.tradeId);
+        return {
+          bidId: b.id, tradeId: b.tradeId, trade: b.trade?.name || "Your trade", amount: b.amount, workingDays: b.workingDays,
+          documents: b.documents, contract: b.contract,
+          start: row?.start || null, end: row?.end || null,
+        };
+      }),
+      scheduleAsOf: new Date().toISOString(),
     },
   });
 }

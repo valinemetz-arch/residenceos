@@ -45,6 +45,7 @@ const HOMEOWNER_SECONDARY: NavItem[] = [
   { href: "/app/bids", label: "Bids", icon: Gavel },
   { href: "/app/portal-setup", label: "Bid Portal Setup", icon: Settings2 },
   { href: "/app/schedule", label: "Build Schedule", icon: CalendarRange },
+  { href: "/app/change-orders", label: "Change Orders", icon: FileText },
   { href: "/app/budget", label: "Budget", icon: DollarSign },
   { href: "/app/payments", label: "Payments & Draws", icon: Landmark },
   { href: "/app/assets", label: "Selections", icon: Package },

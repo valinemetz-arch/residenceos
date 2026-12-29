@@ -167,7 +167,7 @@ const OWNER_ONLY_GET = [
 // but never delete or edit one.
 const CONTRACTOR_POSTS = [
   /^bids$/,
-  /^contractor\/(trades|track-access|extract-info|enrich|verify-license)$/,
+  /^contractor\/(trades|track-access|extract-info|enrich|verify-license|change-orders|supplier-waivers)$/,
   /^documents$/,
   /^photos$/,
   /^upload$/,
