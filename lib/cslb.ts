@@ -4,7 +4,6 @@ import { prisma } from "@/lib/prisma";
 // California Licensed Contractors" (Data Portal, refreshed daily, no CAPTCHA).
 // The instant License Check page is reCAPTCHA-protected, so we never script it;
 // instead we stream the master CSV and pick out the license numbers we need.
-const PORTAL = "https://www.cslb.ca.gov/OnlineServices/DataPortal/ContractorList";
 const MASTER = "https://www.cslb.ca.gov/OnlineServices/DataPortal/DownLoadFile.ashx?fName=MasterLicenseData&type=C";
 export const CSLB_DETAIL_URL = (n: string) => `https://www.cslb.ca.gov/${n}`;
 const UA = "Mozilla/5.0 (compatible; NemetzResidenceBidPortal/1.0; +https://1330paseodecaballo.com)";
@@ -66,10 +65,7 @@ export async function fetchCslbRecords(numbers: string[]): Promise<Map<string, C
   const found = new Map<string, CslbRecord>();
   if (!want.size) return found;
 
-  // The download handler expects the portal's session cookie.
-  const first = await fetch(PORTAL, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(20000) });
-  const cookie = (first.headers.getSetCookie?.() || []).map((c) => c.split(";")[0]).join("; ");
-  const res = await fetch(MASTER, { headers: { "User-Agent": UA, ...(cookie ? { Cookie: cookie } : {}) }, signal: AbortSignal.timeout(240000) });
+  const res = await fetch(MASTER, { headers: { "User-Agent": UA, Accept: "*/*" }, signal: AbortSignal.timeout(240000) });
   if (!res.ok || !res.body || !/csv|octet/i.test(res.headers.get("content-type") || "")) throw new Error(`CSLB download failed (${res.status})`);
 
   const reader = res.body.getReader();
