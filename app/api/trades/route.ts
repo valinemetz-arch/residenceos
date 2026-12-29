@@ -6,7 +6,7 @@ export async function GET(req: NextRequest) {
   try {
     const trades = await prisma.trade.findMany({
       orderBy: [{ sequence: { sort: "asc", nulls: "last" } }, { name: "asc" }],
-      select: { id: true, name: true, description: true }
+      select: { id: true, name: true, description: true, sequence: true, drawStage: true }
     });
 
     return NextResponse.json({ trades }, { status: 200 });

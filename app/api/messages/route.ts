@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { jwtVerify } from "jose";
-import { sendMessageNotification } from "@/lib/email";
+import { sendMessageNotification, notifyOwners } from "@/lib/email";
+import { hasWriteAccess } from "@/lib/apiAuth";
 import { CONTRACTOR_JWT_SECRET } from "@/lib/secrets";
 
 const JWT_SECRET = CONTRACTOR_JWT_SECRET;
@@ -50,6 +51,7 @@ export async function POST(req: NextRequest) {
     const token = req.cookies.get("token")?.value;
     const body = await req.json();
     const { projectId, message } = body;
+    const recipientId: string | null = typeof body.contractorId === "string" ? body.contractorId : null;
 
     if (!projectId || !message) {
       return NextResponse.json(
@@ -84,6 +86,15 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    if (senderType === "owner") {
+      // Only the signed-in owner/admin may post as the owner.
+      if (!(await hasWriteAccess(req))) {
+        return NextResponse.json({ success: false, message: "Please sign in" }, { status: 401 });
+      }
+      contractorId = recipientId; // reply goes to this contractor's private thread
+      senderName = "Vali Nemetz (Owner)";
+    }
+
     const newMessage = await prisma.message.create({
       data: {
         projectId,
@@ -103,10 +114,11 @@ export async function POST(req: NextRequest) {
         });
 
         if (senderType === "contractor" && project) {
-          // Send email to project owner (you can store owner email in project model later)
-          // For now, we'll just log it
-          console.log(
-            `Would send email to project owner about message from ${senderName}`
+          const site = process.env.SITE_URL || req.nextUrl.origin;
+          const safe = String(message).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] as string)).replace(/\n/g, "<br>");
+          await notifyOwners(
+            `Portal message from ${senderName}`,
+            `<h2>New message in the contractor portal</h2><p><strong>${senderName}</strong> wrote:</p><blockquote style="background:#f4f1ea;padding:10px 14px;border-left:4px solid #2D5016;">${safe}</blockquote><p><a href="${site}/app/messages?c=${contractorId}" style="background:#2D5016;color:#fff;padding:10px 18px;text-decoration:none;border-radius:6px;display:inline-block;">Reply in the portal</a></p>`
           );
         } else if (senderType === "owner" && newMessage.contractor?.email) {
           // Send email to contractor

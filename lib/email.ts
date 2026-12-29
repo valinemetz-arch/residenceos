@@ -14,7 +14,8 @@ const transporter = nodemailer.createTransport({
 });
 
 const FROM_EMAIL = process.env.FROM_EMAIL || process.env.SMTP_USER || "noreply@residenceos.com";
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+const APP_URL = process.env.SITE_URL || process.env.NEXT_PUBLIC_APP_URL || "https://1330paseodecaballo.com";
+const escHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] as string));
 
 export async function sendMessageNotification(
   recipientEmail: string,
@@ -24,13 +25,13 @@ export async function sendMessageNotification(
   projectId: string
 ) {
   try {
-    const projectUrl = `${APP_URL}/contractor/projects/${projectId}`;
+    const projectUrl = `${APP_URL}/contractor/messages`;
 
     const htmlContent = `
       <h2>New Message on "${projectName}"</h2>
       <p><strong>${senderName}</strong> sent you a message:</p>
       <blockquote style="background: #f0f0f0; padding: 10px; border-left: 4px solid #0066cc;">
-        ${message}
+        ${escHtml(message).replace(/\n/g, "<br>")}
       </blockquote>
       <p><a href="${projectUrl}" style="background: #0066cc; color: white; padding: 10px 20px; text-decoration: none; border-radius: 4px; display: inline-block;">View Message</a></p>
       <hr style="margin: 20px 0;">

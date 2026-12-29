@@ -7,6 +7,7 @@ import { PortalShell } from "@/app/components/portal/PortalShell";
 import { PortalHeader } from "@/app/components/portal/PortalHeader";
 import { useContractorAuth } from "@/app/components/portal/useContractorAuth";
 import TradeOnboarding from "@/app/components/contractor/TradeOnboarding";
+import ContractorTradesCard from "@/app/components/contractor/ContractorTradesCard";
 import { getAccessibleBlobUrl } from "@/lib/blob-url";
 
 interface Doc { id: string; name: string; type: string; fileUrl: string }
@@ -61,6 +62,7 @@ export default function ContractorScopePage() {
         <div className="flex items-center justify-center py-12"><Loader2 className="h-6 w-6 animate-spin" /></div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+          <ContractorTradesCard />
           {/* Quick actions */}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 14 }}>
             <Link href="/contractor/messages" className="card" style={{ display: "flex", gap: 12, alignItems: "center", textDecoration: "none" }}>

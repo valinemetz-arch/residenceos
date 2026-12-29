@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "@/lib/toast";
+import { authFetch } from "@/lib/authFetch";
 
 interface Message {
   id: string;
@@ -66,12 +67,14 @@ export default function ProjectMessaging({
 
     try {
       setSending(true);
-      const response = await fetch("/api/messages", {
+      const send = viewerType === "owner" ? authFetch : fetch;
+      const response = await send("/api/messages", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           projectId,
           message: newMessage,
+          ...(viewerType === "owner" && contractorId ? { contractorId } : {}),
         }),
       });
 
