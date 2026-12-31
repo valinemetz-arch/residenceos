@@ -76,18 +76,57 @@ export default function ContractorHome() {
     </a>
   );
 
+  // Sort a trade's documents into the four things a sub looks for.
+  const isSchedule = (d: Doc) => /schedule/i.test(d.name);
+  const isPlan = (d: Doc) => !isSchedule(d) && d.type === "plan";
+  const groupDocs = (docs: Doc[]) => ({
+    plans: docs.filter(isPlan),
+    specs: docs.filter((d) => !isSchedule(d) && !isPlan(d)),
+    schedules: docs.filter(isSchedule),
+  });
+  const sectionHead = (id: string, title: string, sub: string) => (
+    <div id={id} style={{ scrollMarginTop: 80 }}>
+      <h3 style={{ margin: "14px 0 2px", fontSize: 17 }}>{title}</h3>
+      <p className="card-meta" style={{ margin: "0 0 8px", fontSize: 13 }}>{sub}</p>
+    </div>
+  );
+  const navLink: React.CSSProperties = { padding: "8px 14px", borderRadius: 999, border: "1px solid #2D5016", color: "#2D5016", textDecoration: "none", fontSize: 14, fontWeight: 600 };
+  const all = scope ? scope.docsByTrade.flatMap((g) => g.docs) : [];
+  const uniq = (docs: Doc[]) => docs.filter((d, i) => docs.findIndex((x) => x.id === d.id) === i);
+  const grouped = groupDocs(uniq(all));
   const plans = scope && (
     <div className="card" id="plans">
-      <h2 style={{ marginBottom: 4 }}>Plans for your trade</h2>
-      <p className="card-meta" style={{ marginTop: 0, marginBottom: 12 }}>Tap to open. These are only the pages that apply to your work.</p>
-      {scope.docsByTrade.map((g) => (
-        <div key={g.tradeId} style={{ marginBottom: 14 }}>
-          {scope.docsByTrade.length > 1 && <div style={{ fontWeight: 700, marginBottom: 6 }}>{g.trade}</div>}
-          <div style={{ display: "grid", gap: 8 }}>{g.docs.length ? g.docs.map(docRow) : <p className="card-meta" style={{ margin: 0 }}>Nothing trade-specific yet – use the full plan set below.</p>}</div>
-        </div>
-      ))}
+      <h2 style={{ marginBottom: 4 }}>Your trade&apos;s documents</h2>
+      <p className="card-meta" style={{ marginTop: 0, marginBottom: 10 }}>Tap to open. Only what applies to your work.</p>
+      <nav style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 6 }}>
+        <a href="#doc-plans" style={navLink}>Plans ({grouped.plans.length})</a>
+        <a href="#doc-specs" style={navLink}>Specs ({grouped.specs.length})</a>
+        <a href="#doc-schedules" style={navLink}>Schedules ({grouped.schedules.length})</a>
+        <a href="#doc-renderings" style={navLink}>Renderings ({scope.referenceImages.length + 1})</a>
+      </nav>
+      {sectionHead("doc-plans", "Plans", "Plan sheets for your trade")}
+      <div style={{ display: "grid", gap: 8 }}>{grouped.plans.length ? grouped.plans.map(docRow) : <p className="card-meta" style={{ margin: 0 }}>Nothing trade-specific yet – use the full plan set below.</p>}</div>
+      {sectionHead("doc-specs", "Specs", "Bid specs, addenda and trade summaries – what to price")}
+      <div style={{ display: "grid", gap: 8 }}>{grouped.specs.length ? grouped.specs.map(docRow) : <p className="card-meta" style={{ margin: 0 }}>No specs posted for your trade yet.</p>}</div>
+      {sectionHead("doc-schedules", "Schedules", "Door, window, appliance, finish and other schedules that apply to you")}
+      <div style={{ display: "grid", gap: 8 }}>{grouped.schedules.length ? grouped.schedules.map(docRow) : <p className="card-meta" style={{ margin: 0 }}>No schedules for your trade.</p>}</div>
+      {sectionHead("doc-renderings", "Renderings", "The house and the owner\u2019s renderings / reference pictures for your work – tap to enlarge")}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 10 }}>
+        <button onClick={() => setZoom({ url: "/images/paseo-hero.jpg", caption: "Nemetz Residence – exterior rendering" })} style={{ padding: 0, border: 0, background: "none", cursor: "zoom-in", textAlign: "left" }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/images/paseo-hero.jpg" alt="Exterior rendering" loading="lazy" style={{ width: "100%", aspectRatio: "1 / 1", objectFit: "cover", borderRadius: 8 }} />
+          <div className="card-meta" style={{ fontSize: 13, marginTop: 4 }}>Exterior rendering</div>
+        </button>
+        {scope.referenceImages.map((p) => (
+          <button key={p.id} onClick={() => setZoom({ url: getAccessibleBlobUrl(p.url), caption: p.caption || "" })} style={{ padding: 0, border: 0, background: "none", cursor: "zoom-in", textAlign: "left" }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={getAccessibleBlobUrl(p.url)} alt={p.caption || ""} loading="lazy" style={{ width: "100%", aspectRatio: "1 / 1", objectFit: "cover", borderRadius: 8 }} />
+            {p.caption && <div className="card-meta" style={{ fontSize: 13, marginTop: 4 }}>{p.caption}</div>}
+          </button>
+        ))}
+      </div>
       {(scope.generalPlans.length > 0 || scope.generalDocs.length > 0) && (
-        <details>
+        <details style={{ marginTop: 14 }}>
           <summary style={{ cursor: "pointer", fontWeight: 600, padding: "6px 0" }}>Full approved plan set (all trades)</summary>
           <div style={{ display: "grid", gap: 8, marginTop: 8 }}>{[...scope.generalPlans, ...scope.generalDocs].map(docRow)}</div>
         </details>
@@ -97,20 +136,6 @@ export default function ContractorHome() {
 
   const extras = scope && (
     <>
-      {scope.referenceImages.length > 0 && (
-        <div className="card">
-          <h2 style={{ marginBottom: 10 }}>Pictures from the owner</h2>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 10 }}>
-            {scope.referenceImages.map((p) => (
-              <button key={p.id} onClick={() => setZoom({ url: getAccessibleBlobUrl(p.url), caption: p.caption || "" })} style={{ padding: 0, border: 0, background: "none", cursor: "zoom-in", textAlign: "left" }}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={getAccessibleBlobUrl(p.url)} alt={p.caption || ""} loading="lazy" style={{ width: "100%", aspectRatio: "1 / 1", objectFit: "cover", borderRadius: 8 }} />
-                {p.caption && <div className="card-meta" style={{ fontSize: 13, marginTop: 4 }}>{p.caption}</div>}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
       {(byRoom.length > 0 || scope.takeoff.length > 0) && (
         <details className="card">
           <summary style={{ cursor: "pointer", fontWeight: 700, fontSize: 17 }}>Products, finishes &amp; quantities</summary>
